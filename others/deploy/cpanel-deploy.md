@@ -42,7 +42,8 @@ cd ~/smartvat/backend
 php artisan key:generate --force
 php artisan migrate --force
 php artisan db:seed --class=RolesAndPermissionsSeeder --force
-php artisan db:seed --class=DemoSeeder --force   # demo companies; skip for a clean tenant
+php artisan erp:create-admin you@yourcompany.com --company=MAIN --company-name="Your Company Ltd"
+# prints a generated password once; the demo seeder refuses to run in production
 php artisan config:cache && php artisan view:cache
 chmod -R ug+rwX storage bootstrap/cache
 ```

@@ -50,7 +50,8 @@ return [
     |
     */
 
-    'expiration' => null,
+    // API tokens expire (minutes); the SPA sends the user back to sign-in on 401.
+    'expiration' => env('SANCTUM_EXPIRATION', 720),
 
     /*
     |--------------------------------------------------------------------------

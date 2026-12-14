@@ -21,6 +21,15 @@ class DemoSeeder extends Seeder
 {
     public function run(): void
     {
+        // Demo data and demo logins never belong on a live server.
+        if (app()->isProduction() && ! env('ALLOW_DEMO_SEED')) {
+            $this->command?->warn('DemoSeeder skipped in production. Use `php artisan erp:create-admin` for a clean install.');
+
+            return;
+        }
+        // Demo password from DEMO_PASSWORD, else a random one printed once.
+        $this->password = (string) (env('DEMO_PASSWORD') ?: \Illuminate\Support\Str::password(12, symbols: false));
+
         // ACME: plastic manufacturing (inventory/production/job-work enabled).
         $acme = $this->makeCompany('ACME', 'ACME Plastics Ltd', 'acme.admin@example.test', 'plastic_manufacturing');
         // BETA: trading (inventory enabled, no production).
@@ -29,8 +38,14 @@ class DemoSeeder extends Seeder
         $gamma = $this->makeCompany('GAMMA', 'Gamma Services Ltd', 'gamma.admin@example.test', 'professional_services');
 
         // Platform super-admin that can access every demo company.
-        $this->makeSuperAdmin('admin@irlbd.com', 'admin@123', [$acme, $beta, $gamma]);
+        $this->makeSuperAdmin('admin@irlbd.com', $this->password, [$acme, $beta, $gamma]);
+
+        if (! env('DEMO_PASSWORD')) {
+            $this->command?->warn("Demo users' password (shown once): {$this->password}");
+        }
     }
+
+    private string $password = '';
 
     /**
      * @param  array<int, Company>  $companies
@@ -71,7 +86,7 @@ class DemoSeeder extends Seeder
             [
                 'name' => $name.' Admin',
                 'username' => strtolower($code).'_admin',
-                'password' => Hash::make('password'),
+                'password' => Hash::make($this->password),
                 'status' => 'active',
             ],
         );

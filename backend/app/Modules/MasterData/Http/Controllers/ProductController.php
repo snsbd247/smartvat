@@ -7,6 +7,7 @@ use App\Modules\MasterData\Http\Requests\StoreProductRequest;
 use App\Modules\MasterData\Http\Requests\UpdateProductRequest;
 use App\Modules\MasterData\Http\Resources\ProductResource;
 use App\Modules\MasterData\Models\Product;
+use App\Modules\Inventory\Models\StockMovement;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -43,8 +44,16 @@ class ProductController extends Controller
     public function update(UpdateProductRequest $request, Product $product): ProductResource
     {
         $this->authorize('update', $product);
+        $data = $request->validated();
 
-        $product->update($request->validated());
+        // The costing method fixes how existing stock was valued; changing it while
+        // stock history exists would mix methods (and orphan FIFO layers).
+        if (isset($data['costing_method']) && $data['costing_method'] !== $product->costing_method
+            && StockMovement::where('product_id', $product->id)->exists()) {
+            abort(422, 'The costing method cannot be changed once the product has stock movements.');
+        }
+
+        $product->update($data);
 
         return new ProductResource($product);
     }
@@ -53,7 +62,14 @@ class ProductController extends Controller
     {
         $this->authorize('delete', $product);
 
-        $product->delete();
+        if (StockMovement::where('product_id', $product->id)->exists()) {
+            abort(422, 'This product has stock history and cannot be deleted. Set it to inactive instead.');
+        }
+        try {
+            $product->delete();
+        } catch (\Illuminate\Database\QueryException) {
+            abort(422, 'This product is used on documents and cannot be deleted. Set it to inactive instead.');
+        }
 
         return response()->json(['message' => 'Product deleted.']);
     }

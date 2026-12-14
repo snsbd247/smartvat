@@ -44,6 +44,7 @@ class VdsController extends Controller
 
         return response()->json(VdsRule::create($data + [
             'company_id' => $this->current->id(),
+            'created_by' => auth()->id(),
             'approval_status' => 'draft',
             'verification_status' => 'requires_review',
         ]), 201);
@@ -52,6 +53,7 @@ class VdsController extends Controller
     public function approveRule(VdsRule $rule): JsonResponse
     {
         $this->authorize('vds-manage');
+        \App\Shared\Security\MakerChecker::assertDifferentApprover($rule->created_by);
         $rule->update([
             'approval_status' => 'approved',
             'verification_status' => 'verified',

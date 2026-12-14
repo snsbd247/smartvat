@@ -42,6 +42,7 @@ class PriceDeclarationController extends Controller
     public function approve(PriceDeclaration $priceDeclaration): JsonResponse
     {
         $this->authorize('vat-manage');
+        \App\Shared\Security\MakerChecker::assertDifferentApprover($priceDeclaration->created_by);
 
         return response()->json($this->service->approve($priceDeclaration));
     }

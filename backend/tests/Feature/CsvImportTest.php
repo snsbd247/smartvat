@@ -56,3 +56,12 @@ it('returns a template header and denies a viewer', function () {
     Sanctum::actingAs(makeUserInCompany($this->company, 'viewer'));
     $this->withHeaders($this->headers)->postJson('/api/imports/products', ['csv' => "code,name\nX,Y"])->assertStatus(403);
 });
+
+it('parses quoted fields with commas and line breaks and ignores an Excel BOM', function () {
+    $csv = "\xEF\xBB\xBFcode,name,address\r\nC9,\"Rahim, Karim & Co\",\"House 1,\nRoad 2\"\r\n";
+    $this->withHeaders($this->headers)->postJson('/api/imports/customers', ['csv' => $csv])
+        ->assertCreated()->assertJsonPath('created', 1);
+    $c = Customer::where('code', 'C9')->first();
+    expect($c->name)->toBe('Rahim, Karim & Co');
+    expect($c->address)->toBe("House 1,\nRoad 2");
+});

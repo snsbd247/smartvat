@@ -52,12 +52,25 @@ class CsvImportService
         $schema = $this->schema($entity);
         $companyId = $this->current->idOrFail();
 
-        $rows = array_values(array_filter(array_map('trim', preg_split('/\r\n|\r|\n/', $csv)), fn ($l) => $l !== ''));
+        // Real CSV parsing: quoted fields may hold commas and line breaks; an Excel
+        // UTF-8 BOM on the first header is ignored.
+        $csv = preg_replace('/^\xEF\xBB\xBF/', '', $csv);
+        $fh = fopen('php://temp', 'r+');
+        fwrite($fh, $csv);
+        rewind($fh);
+        $rows = [];
+        while (($cols = fgetcsv($fh, null, ',', '"', '')) !== false) {
+            if ($cols === [null] || implode('', array_map(fn ($c) => trim((string) $c), $cols)) === '') {
+                continue; // blank line
+            }
+            $rows[] = $cols;
+        }
+        fclose($fh);
         if (count($rows) < 2) {
             throw new InvalidArgumentException('Provide a header row and at least one data row.');
         }
 
-        $header = array_map(fn ($h) => strtolower(trim($h)), str_getcsv(array_shift($rows)));
+        $header = array_map(fn ($h) => strtolower(trim((string) $h)), array_shift($rows));
         foreach ($schema['required'] as $col) {
             if (! in_array($col, $header, true)) {
                 throw new InvalidArgumentException("Missing required column: {$col}");
@@ -69,8 +82,7 @@ class CsvImportService
         $errors = [];
 
         DB::transaction(function () use ($entity, $rows, $header, $schema, $companyId, &$created, &$skipped, &$errors) {
-            foreach ($rows as $i => $line) {
-                $cols = str_getcsv($line);
+            foreach ($rows as $i => $cols) {
                 $row = [];
                 foreach ($header as $idx => $name) {
                     if (in_array($name, $schema['allowed'], true)) {
@@ -89,8 +101,13 @@ class CsvImportService
                     continue;
                 }
 
-                $model::create(array_merge($schema['defaults'], $row, ['company_id' => $companyId]));
-                $created++;
+                try {
+                    $model::create(array_merge($schema['defaults'], $row, ['company_id' => $companyId]));
+                    $created++;
+                } catch (\Illuminate\Database\QueryException $e) {
+                    // A bad value (wrong type, too long) is reported, not a 500 for the whole file.
+                    $errors[] = ['row' => $i + 2, 'message' => 'Invalid value in this row'];
+                }
             }
         });
 

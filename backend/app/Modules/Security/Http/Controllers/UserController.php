@@ -25,22 +25,45 @@ class UserController extends Controller
         );
     }
 
-    /** Create a user, bind them to the active company, and assign a role in it. */
+    /**
+     * Create a user, bind them to the active company, and assign a role in it.
+     * If the email already belongs to a user (of another company), that user is
+     * given access to this company instead; their password is not touched.
+     */
     public function store(Request $request): JsonResponse
     {
         $this->authorize('user-manage');
 
+        $base = $request->validate([
+            'email' => ['required', 'email', 'max:255'],
+            'role' => ['sometimes', Rule::in(['admin', 'viewer'])],
+        ]);
+        $company = $this->current->model();
+        $existing = User::where('email', $base['email'])->first();
+
+        if ($existing !== null) {
+            if ($company->users()->whereKey($existing->id)->exists()) {
+                throw \Illuminate\Validation\ValidationException::withMessages(['email' => ['This user already has access to this company.']]);
+            }
+            $company->users()->syncWithoutDetaching([$existing->id => ['is_default' => false]]);
+            if (! empty($base['role'])) {
+                app(PermissionRegistrar::class)->setPermissionsTeamId($company->id);
+                $existing->assignRole($base['role']);
+            }
+
+            return response()->json([
+                'id' => $existing->id, 'name' => $existing->name, 'email' => $existing->email,
+                'username' => $existing->username, 'status' => $existing->status, 'linked' => true,
+            ], 200);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', Rule::unique('users', 'email')],
             'username' => ['nullable', 'string', 'max:64', Rule::unique('users', 'username')],
-            'password' => ['required', 'string', 'min:6'],
+            'password' => ['required', 'string', 'min:8'],
             'mobile' => ['nullable', 'string', 'max:40'],
-            'role' => ['sometimes', Rule::in(['admin', 'viewer'])],
             'nid' => ['nullable', 'string', 'max:40'],
-        ]);
-
-        $company = $this->current->model();
+        ]) + $base;
 
         $user = User::create([
             'name' => $data['name'],

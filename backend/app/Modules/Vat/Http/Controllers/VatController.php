@@ -130,6 +130,7 @@ class VatController extends Controller
         // Mappings start unapproved/unverified — they cannot classify until approved.
         return response()->json(VatNoteMapping::create($data + [
             'company_id' => $this->cid(),
+            'created_by' => auth()->id(),
             'approval_status' => 'draft',
             'verification_status' => 'requires_review',
         ]), 201);
@@ -138,6 +139,7 @@ class VatController extends Controller
     public function approveMapping(VatNoteMapping $mapping): JsonResponse
     {
         $this->authorize('vat-manage');
+        \App\Shared\Security\MakerChecker::assertDifferentApprover($mapping->created_by);
         // Approval = a practitioner verified this rule for production use.
         $mapping->update([
             'approval_status' => 'approved',

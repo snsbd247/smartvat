@@ -61,3 +61,26 @@ it('rejects inactive accounts', function () {
         'password' => 'secret123',
     ])->assertStatus(422);
 });
+
+it('creates a user with an 8+ character password and links an existing user to a second company', function () {
+    $a = makeCompany('UA');
+    $b = makeCompany('UB');
+    \Laravel\Sanctum\Sanctum::actingAs(makeUserInCompany($a, 'admin'));
+
+    $this->withHeaders(['X-Company-Id' => (string) $a->id])
+        ->postJson('/api/users', ['name' => 'Rina', 'email' => 'rina@example.test', 'password' => 'short', 'role' => 'viewer'])
+        ->assertStatus(422);
+    $this->withHeaders(['X-Company-Id' => (string) $a->id])
+        ->postJson('/api/users', ['name' => 'Rina', 'email' => 'rina@example.test', 'password' => 'longenough', 'role' => 'viewer'])
+        ->assertCreated();
+
+    \Laravel\Sanctum\Sanctum::actingAs(makeUserInCompany($b, 'admin'));
+    $this->withHeaders(['X-Company-Id' => (string) $b->id])
+        ->postJson('/api/users', ['email' => 'rina@example.test', 'role' => 'admin'])
+        ->assertOk()->assertJsonPath('linked', true);
+
+    $rina = \App\Models\User::where('email', 'rina@example.test')->first();
+    expect($rina->canAccessCompany($a->id))->toBeTrue();
+    expect($rina->canAccessCompany($b->id))->toBeTrue();
+    expect(\Illuminate\Support\Facades\Hash::check('longenough', $rina->password))->toBeTrue();
+});

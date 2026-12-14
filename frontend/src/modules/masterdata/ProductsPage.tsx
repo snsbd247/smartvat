@@ -45,7 +45,6 @@ export function ProductsPage() {
           options: [
             { value: 'weighted_average', label: 'Weighted Average' },
             { value: 'fifo', label: 'FIFO (First In, First Out)' },
-            { value: 'lifo', label: 'LIFO (Last In, First Out)' },
           ],
         },
       ]}

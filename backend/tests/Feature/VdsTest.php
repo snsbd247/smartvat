@@ -71,3 +71,14 @@ it('issues a VDS certificate for a deduction', function () {
     $cert = $this->vds->issueCertificate($d);
     expect($cert->certificate_no)->toStartWith('VDSC-');
 });
+
+it('needs a different user to approve a VDS rule or VAT note mapping (maker-checker)', function () {
+    $h = ['X-Company-Id' => (string) $this->company->id];
+    $maker = makeUserInCompany($this->company, 'admin');
+    \Laravel\Sanctum\Sanctum::actingAs($maker);
+    $rule = $this->withHeaders($h)->postJson('/api/vds/rules', ['service_category' => 'audit', 'rate' => 10])->assertCreated()->json();
+    $this->withHeaders($h)->patchJson("/api/vds/rules/{$rule['id']}/approve")->assertStatus(422);
+
+    \Laravel\Sanctum\Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    $this->withHeaders($h)->patchJson("/api/vds/rules/{$rule['id']}/approve")->assertOk()->assertJsonPath('approval_status', 'approved');
+});

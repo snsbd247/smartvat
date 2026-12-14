@@ -18,3 +18,25 @@ it('rate-limits repeated login attempts', function () {
 
     $this->postJson('/api/auth/login', $payload)->assertStatus(429);
 });
+
+it('expires API tokens after the configured lifetime', function () {
+    $company = makeCompany('EXP');
+    $user = makeUserInCompany($company, 'admin');
+    $token = $user->createToken('web')->plainTextToken;
+    $h = ['Authorization' => "Bearer {$token}", 'X-Company-Id' => (string) $company->id];
+
+    $this->withHeaders($h)->getJson('/api/auth/me')->assertOk();
+    $this->travel((int) config('sanctum.expiration') + 1)->minutes();
+    app('auth')->forgetGuards();
+    $this->withHeaders($h)->getJson('/api/auth/me')->assertUnauthorized();
+});
+
+it('creates a clean-install super-admin with a generated password', function () {
+    $this->artisan('erp:create-admin', ['email' => 'owner@example.test', '--company' => 'main'])
+        ->assertSuccessful();
+    $user = \App\Models\User::where('email', 'owner@example.test')->first();
+    expect($user)->not->toBeNull();
+    expect(\App\Modules\Organization\Models\Company::where('code', 'MAIN')->exists())->toBeTrue();
+    app(\Spatie\Permission\PermissionRegistrar::class)->setPermissionsTeamId(\App\Modules\Organization\Models\Company::where('code', 'MAIN')->value('id'));
+    expect($user->fresh()->hasRole('super-admin'))->toBeTrue();
+});

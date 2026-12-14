@@ -121,3 +121,22 @@ it('leaves no value behind when the whole quantity is issued', function () {
     expect((float) $balance->qty)->toBe(0.0);
     expect((float) $balance->value)->toBe(0.0);
 });
+
+it('refuses LIFO, a costing change after stock history, and deleting a product with history', function () {
+    \Laravel\Sanctum\Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    $h = ['X-Company-Id' => (string) $this->company->id];
+
+    $this->withHeaders($h)->postJson('/api/products', ['code' => 'L1', 'name' => 'Lifo', 'type' => 'raw', 'base_uom' => 'kg', 'costing_method' => 'lifo'])
+        ->assertStatus(422);
+
+    app(\App\Modules\Inventory\Services\StockService::class)->apply([
+        ['product_id' => $this->product->id, 'warehouse_id' => $this->wh->id, 'qty' => 5, 'unit_cost' => 2],
+    ]);
+    $this->withHeaders($h)->putJson("/api/products/{$this->product->id}", ['costing_method' => 'fifo'])->assertStatus(422);
+    $this->withHeaders($h)->deleteJson("/api/products/{$this->product->id}")->assertStatus(422);
+    expect(\App\Modules\MasterData\Models\Product::find($this->product->id))->not->toBeNull();
+
+    $fresh = makeProduct($this->company, 'NEW');
+    $this->withHeaders($h)->putJson("/api/products/{$fresh->id}", ['costing_method' => 'fifo'])->assertOk();
+    $this->withHeaders($h)->deleteJson("/api/products/{$fresh->id}")->assertOk();
+});

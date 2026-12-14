@@ -127,8 +127,11 @@ Apache serves the whole app (SPA + API) at `http://localhost/irlvat` and
 bash others/deploy/build-local.sh
 ```
 
-**Demo login:** `admin@irlbd.com` / `admin@123` (super-admin; demo companies: ACME
-manufacturing, BETA trading, GAMMA services). Seed data uses fake values only.
+**Demo login (local only):** `php artisan db:seed --class=DemoSeeder` creates the
+super-admin `admin@irlbd.com` and demo companies ACME (manufacturing), BETA (trading) and
+GAMMA (services). The password comes from `DEMO_PASSWORD` in `.env`, or is generated and
+printed once. The demo seeder refuses to run in production; a live server starts with
+`php artisan erp:create-admin you@company.com`. Seed data uses fake values only.
 
 ---
 

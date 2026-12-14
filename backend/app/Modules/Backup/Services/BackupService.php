@@ -32,10 +32,12 @@ class BackupService
 
         try {
             $rawPath = $this->dumper->dump();
-            $raw = file_get_contents($rawPath);
+            // Compress the dump file in chunks, so the raw SQL is never held in memory.
+            $gzPath = $this->gzipFile($rawPath);
             @unlink($rawPath);
 
-            $artifact = $this->encrypt(gzencode($raw, 9));
+            $artifact = $this->encrypt(file_get_contents($gzPath));
+            @unlink($gzPath);
             $checksum = hash('sha256', $artifact);
 
             $tmp = tempnam(sys_get_temp_dir(), 'bkp');
@@ -104,6 +106,23 @@ class BackupService
         }
 
         return $deleted;
+    }
+
+    private function gzipFile(string $path): string
+    {
+        $gzPath = $path.'.gz';
+        $in = fopen($path, 'rb');
+        $out = gzopen($gzPath, 'wb9');
+        if ($in === false || $out === false) {
+            throw new RuntimeException('Could not compress the database dump.');
+        }
+        while (! feof($in)) {
+            gzwrite($out, (string) fread($in, 1024 * 1024));
+        }
+        fclose($in);
+        gzclose($out);
+
+        return $gzPath;
     }
 
     private function encrypt(string $data): string

@@ -36,6 +36,10 @@ it('exposes price declarations over the API', function () {
     expect($pd['decl_no'])->toStartWith('PD-');
     expect($pd['status'])->toBe('draft');
 
+    // Maker-checker: the creator cannot approve their own declaration.
+    $this->withHeaders($this->headers)->patchJson("/api/vat/price-declarations/{$pd['id']}/approve")
+        ->assertStatus(422);
+    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
     $this->withHeaders($this->headers)->patchJson("/api/vat/price-declarations/{$pd['id']}/approve")
         ->assertOk()->assertJsonPath('status', 'approved');
 
