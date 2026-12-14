@@ -1,29 +1,11 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { AuthContext, type AuthState, type AuthUser } from './useAuth'
 import {
   type Company,
   login as apiLogin,
   logout as apiLogout,
   tokenStore,
 } from '../lib/api'
-
-interface AuthUser {
-  id: number
-  name: string
-  email: string
-  username: string | null
-}
-
-interface AuthState {
-  isAuthenticated: boolean
-  user: AuthUser | null
-  companies: Company[]
-  companyId: number | null
-  login: (loginId: string, password: string, code?: string) => Promise<{ twoFactorRequired: boolean }>
-  logout: () => Promise<void>
-  setCompany: (companyId: number) => void
-}
-
-const AuthContext = createContext<AuthState | undefined>(undefined)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [token, setToken] = useState<string | null>(() => tokenStore.get())
@@ -72,10 +54,4 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
-}
-
-export function useAuth(): AuthState {
-  const ctx = useContext(AuthContext)
-  if (!ctx) throw new Error('useAuth must be used within AuthProvider')
-  return ctx
 }

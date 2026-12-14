@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { PurchaseApi, Products, Suppliers } from '../../shared/lib/resources'
 
 interface Line {

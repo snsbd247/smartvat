@@ -33,3 +33,26 @@ body {
   font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Arial,
     sans-serif;
 }
+
+/* Printing: only the document, A4 portrait, no app chrome. */
+@page {
+  size: A4 portrait;
+  margin: 10mm;
+}
+@media print {
+  .print-hide,
+  aside,
+  header {
+    display: none !important;
+  }
+  body,
+  #root {
+    background: #fff !important;
+  }
+  .print-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    max-width: none !important;
+    padding: 0 !important;
+  }
+}

@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Field, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Accounts, BankRec } from '../../shared/lib/resources'
 
 const money = (v: string | number) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -10,7 +11,7 @@ export function BankReconciliationPage() {
   const { data: accounts } = useQuery({ queryKey: ['accounts'], queryFn: Accounts.list })
   const assets = (accounts ?? []).filter((a) => a.type === 'asset')
   const [account, setAccount] = useState('')
-  const [statementDate, setStatementDate] = useState(new Date().toISOString().slice(0, 10))
+  const [statementDate, setStatementDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [statementBalance, setStatementBalance] = useState('')
   const [checked, setChecked] = useState<Set<number>>(new Set())
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
@@ -31,7 +32,7 @@ export function BankReconciliationPage() {
     },
     onError: (e) => setMsg({ kind: 'error', text: apiError(e) }),
   })
-  const toggle = (id: number) => setChecked((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n })
+  const toggle = (id: number) => setChecked((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
 
   return (
     <div>

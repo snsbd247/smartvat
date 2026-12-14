@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, FileText, Plus, Trash2 } from 'lucide-react'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Customers, Products, SalesOrders, type SalesOrderRow } from '../../shared/lib/resources'
 
 interface Line { product_id: string; qty: string; unit_price: string }

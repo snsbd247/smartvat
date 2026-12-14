@@ -2,7 +2,8 @@ import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Plus } from 'lucide-react'
 import { PriceDeclarations, Products } from '../../shared/lib/resources'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 const money = (v: string | null) => (v == null ? '—' : '৳ ' + Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 }))
 

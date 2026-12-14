@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Settings } from '../../shared/lib/resources'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 type FieldType = 'text' | 'textarea' | 'number' | 'toggle' | 'select' | 'password'
 interface SettingField {
@@ -92,9 +93,12 @@ export function SettingsPage({ group }: { group: keyof typeof SCHEMAS }) {
 
   const { data, isLoading } = useQuery({ queryKey: ['settings', group], queryFn: () => Settings.get(group) })
 
-  useEffect(() => {
+  // Copy loaded data into the form when it (re)loads — during render, not in an effect.
+  const [seen, setSeen] = useState<typeof data>(undefined)
+  if (data !== seen) {
+    setSeen(data)
     if (data) setForm(data as Record<string, unknown>)
-  }, [data])
+  }
 
   const save = useMutation({
     mutationFn: () => Settings.put(group, form),

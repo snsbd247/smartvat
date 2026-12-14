@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Field, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Accounts, Expenses } from '../../shared/lib/resources'
 
 const money = (v: string) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })

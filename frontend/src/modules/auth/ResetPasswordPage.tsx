@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { KeyRound } from 'lucide-react'
 import { Profile } from '../../shared/lib/resources'
-import { apiError } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 export function ResetPasswordPage() {
   const [params] = useSearchParams()

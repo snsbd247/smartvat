@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, RefreshCw } from 'lucide-react'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Accounts, FixedAssets } from '../../shared/lib/resources'
 
 const money = (v: string) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })
@@ -15,7 +16,7 @@ export function FixedAssetsPage({ title = 'Fixed Assets', subtitle = 'Asset regi
 
   const [open, setOpen] = useState(false)
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
-  const [form, setForm] = useState<Record<string, string>>({ acquisition_date: new Date().toISOString().slice(0, 10) })
+  const [form, setForm] = useState<Record<string, string>>(() => ({ acquisition_date: new Date().toISOString().slice(0, 10) }))
   const [disposeId, setDisposeId] = useState<number | null>(null)
   const [disposeForm, setDisposeForm] = useState<{ proceeds: string; account: string }>({ proceeds: '', account: '' })
 

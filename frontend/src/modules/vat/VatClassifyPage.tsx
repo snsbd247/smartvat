@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Vat } from '../../shared/lib/resources'
 
 const TX = ['local_sale', 'export_sale', 'local_purchase', 'import_purchase', 'service_purchase']

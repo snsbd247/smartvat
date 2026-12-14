@@ -2,7 +2,8 @@ import { useMutation, useQuery } from '@tanstack/react-query'
 import { Upload } from 'lucide-react'
 import { useState } from 'react'
 import { BulkImport, type ImportResult } from '../../shared/lib/resources'
-import { Banner, Button, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 const ENTITIES = [
   { key: 'products', label: 'Products' },

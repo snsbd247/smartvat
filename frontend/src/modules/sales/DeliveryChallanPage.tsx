@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Customers, Products, Sales, Warehouses } from '../../shared/lib/resources'
 
 interface Line {
@@ -14,7 +15,9 @@ export function DeliveryChallanPage() {
   const { data: customers } = useQuery({ queryKey: ['customers'], queryFn: Customers.list })
   const { data: products } = useQuery({ queryKey: ['products'], queryFn: Products.list })
   const { data: warehouses } = useQuery({ queryKey: ['warehouses'], queryFn: Warehouses.list })
+  const { data: invoices } = useQuery({ queryKey: ['sales-invoices'], queryFn: Sales.invoices })
   const [customer, setCustomer] = useState('')
+  const [invoice, setInvoice] = useState('')
   const [warehouse, setWarehouse] = useState('')
   const [lines, setLines] = useState<Line[]>([{ product_id: '', qty: '' }])
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
@@ -24,6 +27,7 @@ export function DeliveryChallanPage() {
       Sales.challan({
         customer_id: Number(customer),
         warehouse_id: Number(warehouse),
+        ...(invoice ? { sales_invoice_id: Number(invoice) } : {}),
         lines: lines.map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty) })),
       }),
     onSuccess: (r: unknown) => {
@@ -44,7 +48,7 @@ export function DeliveryChallanPage() {
       <form onSubmit={(e: FormEvent) => { e.preventDefault(); setMsg(null); m.mutate() }} className="space-y-5 rounded-xl border border-slate-200 bg-white p-5">
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Customer">
-            <select className={inputClass} value={customer} onChange={(e) => setCustomer(e.target.value)} required>
+            <select className={inputClass} value={customer} onChange={(e) => { setCustomer(e.target.value); setInvoice('') }} required>
               <option value="">Select customer…</option>
               {customers?.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
@@ -53,6 +57,14 @@ export function DeliveryChallanPage() {
             <select className={inputClass} value={warehouse} onChange={(e) => setWarehouse(e.target.value)} required>
               <option value="">Select warehouse…</option>
               {warehouses?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+          </Field>
+          <Field label="Against invoice (limits quantities to what is invoiced)">
+            <select className={inputClass} value={invoice} onChange={(e) => setInvoice(e.target.value)}>
+              <option value="">No invoice</option>
+              {(invoices ?? []).filter((v) => String(v.customer?.id) === customer).map((v) => (
+                <option key={v.id} value={v.id}>{v.inv_no} — {String(v.date).slice(0, 10)}</option>
+              ))}
             </select>
           </Field>
         </div>

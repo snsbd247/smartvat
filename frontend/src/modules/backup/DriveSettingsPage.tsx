@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { CheckCircle2, HardDrive, PlayCircle } from 'lucide-react'
 import { Backup } from '../../shared/lib/resources'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 export function DriveSettingsPage() {
   const qc = useQueryClient()
@@ -12,9 +13,12 @@ export function DriveSettingsPage() {
   const [creds, setCreds] = useState('')
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
 
-  useEffect(() => {
+  // Copy loaded data into the form when it (re)loads — during render, not in an effect.
+  const [seen, setSeen] = useState<typeof cfg>(undefined)
+  if (cfg !== seen) {
+    setSeen(cfg)
     if (cfg) { setEnabled(cfg.enabled); setFolderId(cfg.folder_id ?? '') }
-  }, [cfg])
+  }
 
   const save = useMutation({
     mutationFn: () => Backup.saveDriveConfig({ enabled, folder_id: folderId || undefined, credentials_json: creds || undefined }),

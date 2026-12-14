@@ -1,6 +1,7 @@
-import { type FormEvent, useEffect, useState } from 'react'
+import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banner, Button, Field, PageHeader, Table, inputClass, apiError } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Company } from '../../shared/lib/resources'
 
 const TYPES = ['manufacturing', 'trading', 'service']
@@ -12,12 +13,15 @@ export function CompanyConfigPage({ title = 'Company Configuration', subtitle = 
   const [primary, setPrimary] = useState('')
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
 
-  useEffect(() => {
+  // Copy loaded data into the form when it (re)loads — during render, not in an effect.
+  const [seen, setSeen] = useState<typeof config>(undefined)
+  if (config !== seen) {
+    setSeen(config)
     if (config) {
       setSelected(config.business_types)
       setPrimary(config.primary_business_type ?? config.business_types[0] ?? '')
     }
-  }, [config])
+  }
 
   const save = useMutation({
     mutationFn: () => Company.update({ business_types: selected, primary_business_type: primary }),

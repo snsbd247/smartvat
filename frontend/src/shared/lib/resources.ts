@@ -126,14 +126,70 @@ export const Inventory = {
   physicalCount: (body: { warehouse_id: number; note?: string; lines: { product_id: number; counted_qty: number }[] }) =>
     api.post('/inventory/physical-count', body).then((r) => r.data),
 }
+export interface SalesInvoiceRow {
+  id: number
+  inv_no: string
+  kind: string
+  currency: string
+  date: string
+  subtotal: string
+  sd_total: string
+  vat_total: string
+  total: string
+  status: string
+  customer?: { id: number; code: string; name: string }
+}
+export interface SalesInvoiceLineDetail {
+  id: number
+  description: string | null
+  qty: string
+  unit_price: string
+  line_total: string
+  sd_rate: string
+  sd_amount: string
+  vat_rate: string
+  vat_amount: string
+  product?: { id: number; code: string; name: string; base_uom: string } | null
+}
+export interface SalesInvoiceDetail {
+  invoice: SalesInvoiceRow & {
+    exchange_rate: string
+    created_at: string
+    customer: { name: string; address?: string | null; bin?: string | null; vat_reg_no?: string | null }
+    lines: SalesInvoiceLineDetail[]
+  }
+  seller: { name: string; address: string | null; bin: string | null; phone: string | null }
+}
+export interface VatReturnSummary {
+  period: { from: string; to: string }
+  sales: { treatment: string; value: string; sd: string; vat: string; lines: number }[]
+  output: { sd: string; vat: string }
+  credit_notes: { count: number; value: string; sd: string; vat: string }
+  purchases: { value: string; input_vat: string; non_rebatable_vat: string }
+  debit_notes: { count: number; value: string; vat: string }
+  net: { output_vat: string; input_vat: string; vat_payable: string; sd_payable: string }
+}
+export interface TaxLine {
+  product_id: number
+  qty: number
+  unit_price: number
+  line_total: number
+  sd_rate?: number
+  vat_rate?: number
+}
+
 export const Sales = {
   invoice: (body: {
     customer_id: number
     kind?: string
     currency?: string
     exchange_rate?: number
-    lines: { product_id: number; qty: number; unit_price: number; line_total: number }[]
+    lines: TaxLine[]
   }) => api.post('/sales-invoices', body).then((r) => r.data),
+  invoices: () => api.get<SalesInvoiceRow[]>('/sales-invoices').then((r) => r.data),
+  invoiceDetail: (id: number) => api.get<SalesInvoiceDetail>(`/sales-invoices/${id}`).then((r) => r.data),
+  vatReturnSummary: (from: string, to: string) =>
+    api.get<VatReturnSummary>('/vat/return-summary', { params: { from, to } }).then((r) => r.data),
   exportReceipt: (body: {
     customer_id: number
     fc_amount: number
@@ -144,12 +200,18 @@ export const Sales = {
   challan: (body: {
     customer_id: number
     warehouse_id: number
+    sales_invoice_id?: number
     lines: { product_id: number; qty: number }[]
   }) => api.post('/delivery-challans', body).then((r) => r.data),
   receipt: (body: { customer_id: number; amount: number; received_in_account_id: number }) =>
     api.post('/customer-receipts', body).then((r) => r.data),
   ledger: (customerId: number) => api.get(`/customers/${customerId}/ledger`).then((r) => r.data),
-  returnGoods: (body: { customer_id: number; warehouse_id: number; lines: { product_id: number; qty: number; unit_price: number }[] }) =>
+  returnGoods: (body: {
+    customer_id: number
+    warehouse_id: number
+    sales_invoice_id?: number
+    lines: { product_id: number; qty: number; unit_price?: number; sd_rate?: number; vat_rate?: number }[]
+  }) =>
     api.post('/sales-returns', body).then((r) => r.data),
 }
 
@@ -289,11 +351,11 @@ export const PurchaseApi = {
   invoice: (body: {
     supplier_id: number
     type: string
-    lines: { product_id?: number; account_id?: number; line_total: number }[]
+    lines: { product_id?: number; account_id?: number; line_total: number; vat_rate?: number; vat_rebatable?: boolean }[]
   }) => api.post('/purchase-invoices', body).then((r) => r.data),
   payment: (body: { supplier_id: number; amount: number; paid_from_account_id: number }) =>
     api.post('/supplier-payments', body).then((r) => r.data),
-  returnGoods: (body: { supplier_id: number; warehouse_id: number; lines: { product_id: number; qty: number }[] }) =>
+  returnGoods: (body: { supplier_id: number; warehouse_id: number; lines: { product_id: number; qty: number; vat_rate?: number }[] }) =>
     api.post('/purchase-returns', body).then((r) => r.data),
   ledger: (supplierId: number) => api.get(`/suppliers/${supplierId}/ledger`).then((r) => r.data),
 }

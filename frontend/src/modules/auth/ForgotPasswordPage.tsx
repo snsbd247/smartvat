@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Mail } from 'lucide-react'
 import { Profile } from '../../shared/lib/resources'
-import { apiError } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('')

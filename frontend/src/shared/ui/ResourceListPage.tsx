@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from './primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from './primitives'
+import { apiError } from '../lib/errors'
 
 export interface FieldDef {
   name: string

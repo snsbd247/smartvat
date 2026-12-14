@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react'
 import { useState } from 'react'
 import { Company } from '../../shared/lib/resources'
-import { Banner, Button, PageHeader, apiError } from '../../shared/ui/primitives'
+import { Banner, Button, PageHeader } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 const BUSINESS_TYPES = [
   { key: 'manufacturing', label: 'Manufacturing', desc: 'Buy materials, produce, then sell' },

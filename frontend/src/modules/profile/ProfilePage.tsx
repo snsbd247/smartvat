@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Profile } from '../../shared/lib/resources'
-import { useAuth } from '../../shared/auth/AuthContext'
+import { useAuth } from '../../shared/auth/useAuth'
 import { Button, PageHeader } from '../../shared/ui/primitives'
 
 export function ProfilePage() {

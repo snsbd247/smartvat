@@ -1,96 +1,106 @@
 import { Navigate, Route, Routes, useParams } from 'react-router-dom'
-import type { ReactNode } from 'react'
+import { Suspense, lazy, type ReactNode } from 'react'
 import { AppLayout } from './shared/layout/AppLayout'
-import { DashboardPage } from './modules/dashboard/DashboardPage'
 import { LoginPage } from './modules/auth/LoginPage'
 import { ForgotPasswordPage } from './modules/auth/ForgotPasswordPage'
 import { ResetPasswordPage } from './modules/auth/ResetPasswordPage'
 import { ModulePlaceholder } from './shared/components/ModulePlaceholder'
-import { useAuth } from './shared/auth/AuthContext'
-import { ProductsPage } from './modules/masterdata/ProductsPage'
-import { BulkImportPage } from './modules/masterdata/BulkImportPage'
-import { SuppliersPage } from './modules/masterdata/SuppliersPage'
-import { CustomersPage } from './modules/masterdata/CustomersPage'
-import { StockOverviewPage } from './modules/inventory/StockOverviewPage'
-import { GoodsReceiptPage } from './modules/inventory/GoodsReceiptPage'
-import { SalesInvoicePage } from './modules/sales/SalesInvoicePage'
-import { SalesOrderPage } from './modules/sales/SalesOrderPage'
-import { DeliveryChallanPage } from './modules/sales/DeliveryChallanPage'
-import { CustomerReceiptPage } from './modules/sales/CustomerReceiptPage'
-import { CustomerLedgerPage } from './modules/sales/CustomerLedgerPage'
-import { PurchaseOrderPage } from './modules/purchase/PurchaseOrderPage'
-import { PurchaseInvoicePage } from './modules/purchase/PurchaseInvoicePage'
-import { SupplierPaymentPage } from './modules/purchase/SupplierPaymentPage'
-import { SupplierLedgerPage } from './modules/purchase/SupplierLedgerPage'
-import { ChartOfAccountsPage } from './modules/accounting/ChartOfAccountsPage'
-import { OpeningBalancesPage } from './modules/accounting/OpeningBalancesPage'
-import { JournalEntryPage } from './modules/accounting/JournalEntryPage'
-import { ReportsPage } from './modules/reports/ReportsPage'
-import { AgingPage } from './modules/reports/AgingPage'
-import { ProfitByProductPage, StockMovementPage } from './modules/reports/ProductReportsPage'
-import { ReportViewPage } from './modules/reports/ReportViewPage'
-import { VatRatesPage } from './modules/vat/VatRatesPage'
-import { PriceDeclarationPage } from './modules/vat/PriceDeclarationPage'
-import { VatNotesPage } from './modules/vat/VatNotesPage'
-import { VatMappingsPage } from './modules/vat/VatMappingsPage'
-import { VatClassifyPage } from './modules/vat/VatClassifyPage'
-import { VatUnmappedPage } from './modules/vat/VatUnmappedPage'
-import { VdsRulesPage } from './modules/vds/VdsRulesPage'
-import { VdsDeductionPage } from './modules/vds/VdsDeductionPage'
-import { VdsReconPage } from './modules/vds/VdsReconPage'
-import { VdsRegisterPage } from './modules/vds/VdsRegisterPage'
-import { BomsPage } from './modules/production/BomsPage'
-import { ProductionOrdersPage } from './modules/production/ProductionOrdersPage'
-import { ProductionWipPage, ProductionCostingPage, ProductionVariancePage } from './modules/production/ProductionAnalyticsPage'
-import { ProductionQcPage } from './modules/production/ProductionQcPage'
-import { AssetCategoriesPage } from './modules/assets/AssetCategoriesPage'
-import { FixedAssetsPage } from './modules/assets/FixedAssetsPage'
-import { JobWorkContractsPage } from './modules/jobwork/JobWorkContractsPage'
-import { JobWorkOrdersPage } from './modules/jobwork/JobWorkOrdersPage'
-import { ApprovalCenterPage } from './modules/approvals/ApprovalCenterPage'
-import { FactoriesPage } from './modules/organization/FactoriesPage'
-import { WarehousesPage } from './modules/organization/WarehousesPage'
-import { CompanyConfigPage } from './modules/organization/CompanyConfigPage'
-import { CompanySetupWizard } from './modules/organization/CompanySetupWizard'
-import { UsersPage } from './modules/users/UsersPage'
-import { BackupHealthPage } from './modules/backup/BackupHealthPage'
-import { DriveSettingsPage } from './modules/backup/DriveSettingsPage'
-import { PurchaseReturnPage } from './modules/purchase/PurchaseReturnPage'
-import { SalesReturnPage } from './modules/sales/SalesReturnPage'
-import { ActivityLogsPage, LoginHistoryPage } from './modules/users/ActivityLogsPage'
-import { PermissionsPage } from './modules/users/RolesPermissionsPage'
-import { RolePermissionEditor } from './modules/users/RolePermissionEditor'
-import { ImportShipmentPage } from './modules/purchase/ImportShipmentPage'
-import { ExportInvoicePage } from './modules/sales/ExportInvoicePage'
-import { ExportRealizationPage } from './modules/sales/ExportRealizationPage'
-import { CashBookPage } from './modules/accounting/CashBookPage'
-import { MaterialIssuePage } from './modules/inventory/MaterialIssuePage'
-import { StockTransferPage } from './modules/inventory/StockTransferPage'
-import { StockAdjustmentPage } from './modules/inventory/StockAdjustmentPage'
-import { PhysicalCountPage } from './modules/inventory/PhysicalCountPage'
-import { StockLedgerPage } from './modules/inventory/StockLedgerPage'
-import { CostCentersPage } from './modules/accounting/CostCentersPage'
-import { FundTransferPage } from './modules/accounting/FundTransferPage'
-import { ExpensePage } from './modules/accounting/ExpensePage'
-import { BudgetPage } from './modules/accounting/BudgetPage'
-import { BankReconciliationPage } from './modules/accounting/BankReconciliationPage'
-import { TradePage } from './modules/trade/TradePage'
-import { PeriodsPage } from './modules/accounting/PeriodsPage'
-import { AssetDisposalPage } from './modules/assets/AssetDisposalPage'
-import { AssetLifecyclePage } from './modules/assets/AssetLifecyclePage'
-import { JobWorkReportsPage } from './modules/jobwork/JobWorkReportsPage'
-import { VdsReportsPage } from './modules/vds/VdsReportsPage'
-import { NotificationsPage } from './modules/notifications/NotificationsPage'
-import { ProfilePage } from './modules/profile/ProfilePage'
-import { ChangePasswordPage } from './modules/profile/ChangePasswordPage'
-import { HelpPage } from './modules/help/HelpPage'
-import { SettingsPage } from './modules/settings/SettingsPage'
-import { ManagedListPage } from './modules/settings/ManagedListPage'
-import { VatVersionsPage } from './modules/settings/VatVersionsPage'
-import { WorkflowsPage } from './modules/settings/WorkflowsPage'
-import { TwoFactorPage } from './modules/settings/TwoFactorPage'
-import { DocumentRepositoryPage } from './modules/documents/DocumentRepositoryPage'
-import { DocumentAccessPage } from './modules/documents/DocumentAccessPage'
+import { useAuth } from './shared/auth/useAuth'
+
+// Pages load on demand, so the first screen does not download the whole app
+// (the dashboard's chart library included).
+const DashboardPage = lazy(() => import('./modules/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })))
+const ProductsPage = lazy(() => import('./modules/masterdata/ProductsPage').then((m) => ({ default: m.ProductsPage })))
+const BulkImportPage = lazy(() => import('./modules/masterdata/BulkImportPage').then((m) => ({ default: m.BulkImportPage })))
+const SuppliersPage = lazy(() => import('./modules/masterdata/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
+const CustomersPage = lazy(() => import('./modules/masterdata/CustomersPage').then((m) => ({ default: m.CustomersPage })))
+const StockOverviewPage = lazy(() => import('./modules/inventory/StockOverviewPage').then((m) => ({ default: m.StockOverviewPage })))
+const GoodsReceiptPage = lazy(() => import('./modules/inventory/GoodsReceiptPage').then((m) => ({ default: m.GoodsReceiptPage })))
+const SalesInvoicePage = lazy(() => import('./modules/sales/SalesInvoicePage').then((m) => ({ default: m.SalesInvoicePage })))
+const SalesOrderPage = lazy(() => import('./modules/sales/SalesOrderPage').then((m) => ({ default: m.SalesOrderPage })))
+const DeliveryChallanPage = lazy(() => import('./modules/sales/DeliveryChallanPage').then((m) => ({ default: m.DeliveryChallanPage })))
+const CustomerReceiptPage = lazy(() => import('./modules/sales/CustomerReceiptPage').then((m) => ({ default: m.CustomerReceiptPage })))
+const CustomerLedgerPage = lazy(() => import('./modules/sales/CustomerLedgerPage').then((m) => ({ default: m.CustomerLedgerPage })))
+const PurchaseOrderPage = lazy(() => import('./modules/purchase/PurchaseOrderPage').then((m) => ({ default: m.PurchaseOrderPage })))
+const PurchaseInvoicePage = lazy(() => import('./modules/purchase/PurchaseInvoicePage').then((m) => ({ default: m.PurchaseInvoicePage })))
+const SupplierPaymentPage = lazy(() => import('./modules/purchase/SupplierPaymentPage').then((m) => ({ default: m.SupplierPaymentPage })))
+const SupplierLedgerPage = lazy(() => import('./modules/purchase/SupplierLedgerPage').then((m) => ({ default: m.SupplierLedgerPage })))
+const ChartOfAccountsPage = lazy(() => import('./modules/accounting/ChartOfAccountsPage').then((m) => ({ default: m.ChartOfAccountsPage })))
+const OpeningBalancesPage = lazy(() => import('./modules/accounting/OpeningBalancesPage').then((m) => ({ default: m.OpeningBalancesPage })))
+const JournalEntryPage = lazy(() => import('./modules/accounting/JournalEntryPage').then((m) => ({ default: m.JournalEntryPage })))
+const ReportsPage = lazy(() => import('./modules/reports/ReportsPage').then((m) => ({ default: m.ReportsPage })))
+const AgingPage = lazy(() => import('./modules/reports/AgingPage').then((m) => ({ default: m.AgingPage })))
+const ProfitByProductPage = lazy(() => import('./modules/reports/ProductReportsPage').then((m) => ({ default: m.ProfitByProductPage })))
+const StockMovementPage = lazy(() => import('./modules/reports/ProductReportsPage').then((m) => ({ default: m.StockMovementPage })))
+const ReportViewPage = lazy(() => import('./modules/reports/ReportViewPage').then((m) => ({ default: m.ReportViewPage })))
+const VatRatesPage = lazy(() => import('./modules/vat/VatRatesPage').then((m) => ({ default: m.VatRatesPage })))
+const PriceDeclarationPage = lazy(() => import('./modules/vat/PriceDeclarationPage').then((m) => ({ default: m.PriceDeclarationPage })))
+const VatNotesPage = lazy(() => import('./modules/vat/VatNotesPage').then((m) => ({ default: m.VatNotesPage })))
+const VatMappingsPage = lazy(() => import('./modules/vat/VatMappingsPage').then((m) => ({ default: m.VatMappingsPage })))
+const VatClassifyPage = lazy(() => import('./modules/vat/VatClassifyPage').then((m) => ({ default: m.VatClassifyPage })))
+const VatUnmappedPage = lazy(() => import('./modules/vat/VatUnmappedPage').then((m) => ({ default: m.VatUnmappedPage })))
+const VdsRulesPage = lazy(() => import('./modules/vds/VdsRulesPage').then((m) => ({ default: m.VdsRulesPage })))
+const VdsDeductionPage = lazy(() => import('./modules/vds/VdsDeductionPage').then((m) => ({ default: m.VdsDeductionPage })))
+const VdsReconPage = lazy(() => import('./modules/vds/VdsReconPage').then((m) => ({ default: m.VdsReconPage })))
+const VdsRegisterPage = lazy(() => import('./modules/vds/VdsRegisterPage').then((m) => ({ default: m.VdsRegisterPage })))
+const BomsPage = lazy(() => import('./modules/production/BomsPage').then((m) => ({ default: m.BomsPage })))
+const ProductionOrdersPage = lazy(() => import('./modules/production/ProductionOrdersPage').then((m) => ({ default: m.ProductionOrdersPage })))
+const ProductionWipPage = lazy(() => import('./modules/production/ProductionAnalyticsPage').then((m) => ({ default: m.ProductionWipPage })))
+const ProductionCostingPage = lazy(() => import('./modules/production/ProductionAnalyticsPage').then((m) => ({ default: m.ProductionCostingPage })))
+const ProductionVariancePage = lazy(() => import('./modules/production/ProductionAnalyticsPage').then((m) => ({ default: m.ProductionVariancePage })))
+const ProductionQcPage = lazy(() => import('./modules/production/ProductionQcPage').then((m) => ({ default: m.ProductionQcPage })))
+const AssetCategoriesPage = lazy(() => import('./modules/assets/AssetCategoriesPage').then((m) => ({ default: m.AssetCategoriesPage })))
+const FixedAssetsPage = lazy(() => import('./modules/assets/FixedAssetsPage').then((m) => ({ default: m.FixedAssetsPage })))
+const JobWorkContractsPage = lazy(() => import('./modules/jobwork/JobWorkContractsPage').then((m) => ({ default: m.JobWorkContractsPage })))
+const JobWorkOrdersPage = lazy(() => import('./modules/jobwork/JobWorkOrdersPage').then((m) => ({ default: m.JobWorkOrdersPage })))
+const ApprovalCenterPage = lazy(() => import('./modules/approvals/ApprovalCenterPage').then((m) => ({ default: m.ApprovalCenterPage })))
+const FactoriesPage = lazy(() => import('./modules/organization/FactoriesPage').then((m) => ({ default: m.FactoriesPage })))
+const WarehousesPage = lazy(() => import('./modules/organization/WarehousesPage').then((m) => ({ default: m.WarehousesPage })))
+const CompanyConfigPage = lazy(() => import('./modules/organization/CompanyConfigPage').then((m) => ({ default: m.CompanyConfigPage })))
+const CompanySetupWizard = lazy(() => import('./modules/organization/CompanySetupWizard').then((m) => ({ default: m.CompanySetupWizard })))
+const UsersPage = lazy(() => import('./modules/users/UsersPage').then((m) => ({ default: m.UsersPage })))
+const BackupHealthPage = lazy(() => import('./modules/backup/BackupHealthPage').then((m) => ({ default: m.BackupHealthPage })))
+const DriveSettingsPage = lazy(() => import('./modules/backup/DriveSettingsPage').then((m) => ({ default: m.DriveSettingsPage })))
+const PurchaseReturnPage = lazy(() => import('./modules/purchase/PurchaseReturnPage').then((m) => ({ default: m.PurchaseReturnPage })))
+const SalesReturnPage = lazy(() => import('./modules/sales/SalesReturnPage').then((m) => ({ default: m.SalesReturnPage })))
+const ActivityLogsPage = lazy(() => import('./modules/users/ActivityLogsPage').then((m) => ({ default: m.ActivityLogsPage })))
+const LoginHistoryPage = lazy(() => import('./modules/users/ActivityLogsPage').then((m) => ({ default: m.LoginHistoryPage })))
+const PermissionsPage = lazy(() => import('./modules/users/RolesPermissionsPage').then((m) => ({ default: m.PermissionsPage })))
+const RolePermissionEditor = lazy(() => import('./modules/users/RolePermissionEditor').then((m) => ({ default: m.RolePermissionEditor })))
+const ImportShipmentPage = lazy(() => import('./modules/purchase/ImportShipmentPage').then((m) => ({ default: m.ImportShipmentPage })))
+const ExportInvoicePage = lazy(() => import('./modules/sales/ExportInvoicePage').then((m) => ({ default: m.ExportInvoicePage })))
+const ExportRealizationPage = lazy(() => import('./modules/sales/ExportRealizationPage').then((m) => ({ default: m.ExportRealizationPage })))
+const CashBookPage = lazy(() => import('./modules/accounting/CashBookPage').then((m) => ({ default: m.CashBookPage })))
+const MaterialIssuePage = lazy(() => import('./modules/inventory/MaterialIssuePage').then((m) => ({ default: m.MaterialIssuePage })))
+const StockTransferPage = lazy(() => import('./modules/inventory/StockTransferPage').then((m) => ({ default: m.StockTransferPage })))
+const StockAdjustmentPage = lazy(() => import('./modules/inventory/StockAdjustmentPage').then((m) => ({ default: m.StockAdjustmentPage })))
+const PhysicalCountPage = lazy(() => import('./modules/inventory/PhysicalCountPage').then((m) => ({ default: m.PhysicalCountPage })))
+const StockLedgerPage = lazy(() => import('./modules/inventory/StockLedgerPage').then((m) => ({ default: m.StockLedgerPage })))
+const CostCentersPage = lazy(() => import('./modules/accounting/CostCentersPage').then((m) => ({ default: m.CostCentersPage })))
+const FundTransferPage = lazy(() => import('./modules/accounting/FundTransferPage').then((m) => ({ default: m.FundTransferPage })))
+const ExpensePage = lazy(() => import('./modules/accounting/ExpensePage').then((m) => ({ default: m.ExpensePage })))
+const BudgetPage = lazy(() => import('./modules/accounting/BudgetPage').then((m) => ({ default: m.BudgetPage })))
+const BankReconciliationPage = lazy(() => import('./modules/accounting/BankReconciliationPage').then((m) => ({ default: m.BankReconciliationPage })))
+const TradePage = lazy(() => import('./modules/trade/TradePage').then((m) => ({ default: m.TradePage })))
+const PeriodsPage = lazy(() => import('./modules/accounting/PeriodsPage').then((m) => ({ default: m.PeriodsPage })))
+const AssetDisposalPage = lazy(() => import('./modules/assets/AssetDisposalPage').then((m) => ({ default: m.AssetDisposalPage })))
+const AssetLifecyclePage = lazy(() => import('./modules/assets/AssetLifecyclePage').then((m) => ({ default: m.AssetLifecyclePage })))
+const JobWorkReportsPage = lazy(() => import('./modules/jobwork/JobWorkReportsPage').then((m) => ({ default: m.JobWorkReportsPage })))
+const VdsReportsPage = lazy(() => import('./modules/vds/VdsReportsPage').then((m) => ({ default: m.VdsReportsPage })))
+const NotificationsPage = lazy(() => import('./modules/notifications/NotificationsPage').then((m) => ({ default: m.NotificationsPage })))
+const ProfilePage = lazy(() => import('./modules/profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
+const ChangePasswordPage = lazy(() => import('./modules/profile/ChangePasswordPage').then((m) => ({ default: m.ChangePasswordPage })))
+const HelpPage = lazy(() => import('./modules/help/HelpPage').then((m) => ({ default: m.HelpPage })))
+const SettingsPage = lazy(() => import('./modules/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })))
+const ManagedListPage = lazy(() => import('./modules/settings/ManagedListPage').then((m) => ({ default: m.ManagedListPage })))
+const VatVersionsPage = lazy(() => import('./modules/settings/VatVersionsPage').then((m) => ({ default: m.VatVersionsPage })))
+const WorkflowsPage = lazy(() => import('./modules/settings/WorkflowsPage').then((m) => ({ default: m.WorkflowsPage })))
+const TwoFactorPage = lazy(() => import('./modules/settings/TwoFactorPage').then((m) => ({ default: m.TwoFactorPage })))
+const DocumentRepositoryPage = lazy(() => import('./modules/documents/DocumentRepositoryPage').then((m) => ({ default: m.DocumentRepositoryPage })))
+const DocumentAccessPage = lazy(() => import('./modules/documents/DocumentAccessPage').then((m) => ({ default: m.DocumentAccessPage })))
+const SalesInvoicesPage = lazy(() => import('./modules/sales/SalesInvoicesPage').then((m) => ({ default: m.SalesInvoicesPage })))
+const Mushak63PrintPage = lazy(() => import('./modules/vat/Mushak63PrintPage').then((m) => ({ default: m.Mushak63PrintPage })))
+const VatReturnSummaryPage = lazy(() => import('./modules/vat/VatReturnSummaryPage').then((m) => ({ default: m.VatReturnSummaryPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { isAuthenticated } = useAuth()
@@ -103,12 +113,25 @@ function ReportViewRoute() {
   return <ReportViewPage reportKey={key} />
 }
 
+function PageLoading() {
+  return <div className="p-6 text-sm text-muted">Loading…</div>
+}
+
 export default function App() {
   return (
+    <Suspense fallback={<PageLoading />}>
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
+      <Route
+        path="/print/mushak-6-3/:id"
+        element={
+          <RequireAuth>
+            <Mushak63PrintPage />
+          </RequireAuth>
+        }
+      />
       <Route
         path="/*"
         element={
@@ -181,6 +204,7 @@ export default function App() {
         <Route path="sales/quotation" element={<SalesOrderPage mode="quotation" />} />
         <Route path="sales/order" element={<SalesOrderPage mode="order" />} />
         <Route path="sales/invoice" element={<SalesInvoicePage />} />
+        <Route path="sales/invoices" element={<SalesInvoicesPage />} />
         <Route path="sales/export" element={<ExportInvoicePage />} />
         <Route path="sales/realization" element={<ExportRealizationPage />} />
         <Route path="sales/challan" element={<DeliveryChallanPage />} />
@@ -216,8 +240,8 @@ export default function App() {
         <Route path="vat/registers" element={<VatMappingsPage />} />
         <Route path="vat/reconciliation" element={<VatUnmappedPage />} />
         <Route path="vat/returns" element={<VatClassifyPage title="VAT Return Preparation" subtitle="Classify period transactions to verified Mushak notes for the return" />} />
-        <Route path="vat/mushak-6-3" element={<VatClassifyPage title="Mushak 6.3 — Tax Invoice" subtitle="Classify a transaction to a verified Mushak note (never guessed)" />} />
-        <Route path="vat/mushak-9-1" element={<ReportViewPage reportKey="vat-note-summary" />} />
+        <Route path="vat/mushak-6-3" element={<SalesInvoicesPage />} />
+        <Route path="vat/mushak-9-1" element={<VatReturnSummaryPage />} />
 
         {/* VDS */}
         <Route path="vds/rules" element={<VdsRulesPage />} />
@@ -304,5 +328,6 @@ export default function App() {
         <Route path="*" element={<ModulePlaceholder />} />
       </Route>
     </Routes>
+    </Suspense>
   )
 }

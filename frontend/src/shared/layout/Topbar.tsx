@@ -2,6 +2,9 @@ import { Bell, CalendarDays, Search } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import type { Company } from '../lib/api'
+
+// Fixed at load: the year label does not need to re-render.
+const CURRENT_YEAR = new Date().getFullYear()
 import { Notify } from '../lib/resources'
 
 export function Topbar({
@@ -48,7 +51,7 @@ export function Topbar({
 
         <div className="hidden items-center gap-2 rounded-lg border border-slate-200 px-3 py-1.5 text-sm text-muted lg:flex">
           <CalendarDays size={15} />
-          {new Date().getFullYear()} · This Year
+          {CURRENT_YEAR} · This Year
         </div>
 
         <Link

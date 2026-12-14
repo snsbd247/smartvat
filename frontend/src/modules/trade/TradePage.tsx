@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Trade, type TradeRow } from '../../shared/lib/resources'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 type Kind = 'finance' | 'shipments' | 'export-docs'
 interface FieldDef { key: string; label: string; type?: 'text' | 'number' | 'date' | 'select'; options?: { value: string; label: string }[]; required?: boolean }

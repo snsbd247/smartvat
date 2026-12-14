@@ -2,7 +2,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Lock, Unlock } from 'lucide-react'
 import { useState } from 'react'
 import { Accounts, type AccountingPeriod } from '../../shared/lib/resources'
-import { Banner, Button, PageHeader, Table, apiError } from '../../shared/ui/primitives'
+import { Banner, Button, PageHeader, Table } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 const fmt = (d: string) => (d ? new Date(d).toLocaleDateString() : '—')
 

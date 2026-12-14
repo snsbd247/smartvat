@@ -1,9 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Save, ShieldAlert } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { System } from '../../shared/lib/resources'
-import { useAuth } from '../../shared/auth/AuthContext'
-import { Banner, Button, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { useAuth } from '../../shared/auth/useAuth'
+import { Banner, Button, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 export function RolePermissionEditor() {
   const qc = useQueryClient()
@@ -20,12 +21,13 @@ export function RolePermissionEditor() {
   const current = data?.roles.find((r) => r.name === role)
   const editable = isSuperAdmin && role !== 'super-admin'
 
-  useEffect(() => {
-    if (!role && data?.roles.length) setRole(data.roles.find((r) => r.name !== 'super-admin')?.name ?? data.roles[0].name)
-  }, [data, role])
-  useEffect(() => {
+  // Pick a default role and load its permissions as data arrives — during render, not in effects.
+  if (!role && data?.roles.length) setRole(data.roles.find((r) => r.name !== 'super-admin')?.name ?? data.roles[0].name)
+  const [seen, setSeen] = useState<typeof current>(undefined)
+  if (current !== seen) {
+    setSeen(current)
     if (current) setChecked(new Set(current.permissions))
-  }, [role, current])
+  }
 
   // Group permissions by module prefix (before the dot).
   const groups = useMemo(() => {
@@ -48,7 +50,7 @@ export function RolePermissionEditor() {
     onError: (e) => setMsg({ kind: 'error', text: apiError(e) }),
   })
 
-  const toggle = (p: string) => setChecked((s) => { const n = new Set(s); n.has(p) ? n.delete(p) : n.add(p); return n })
+  const toggle = (p: string) => setChecked((s) => { const n = new Set(s); if (n.has(p)) n.delete(p); else n.add(p); return n })
   const toggleGroup = (mods: string[], on: boolean) => setChecked((s) => { const n = new Set(s); mods.forEach((m) => on ? n.add(m) : n.delete(m)); return n })
 
   return (

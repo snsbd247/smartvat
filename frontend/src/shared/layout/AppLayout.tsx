@@ -2,7 +2,7 @@ import { Outlet } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Sidebar } from './Sidebar'
 import { Topbar } from './Topbar'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 import { fetchCompanies, fetchMe, fetchModules } from '../lib/api'
 
 export function AppLayout() {

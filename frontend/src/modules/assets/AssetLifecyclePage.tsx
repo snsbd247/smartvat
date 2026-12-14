@@ -1,7 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { Accounts, FixedAssets, type FixedAsset } from '../../shared/lib/resources'
-import { Banner, Button, Field, Modal, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 const money = (v: string) => '৳ ' + Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 })
 

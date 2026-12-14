@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Settings } from '../../shared/lib/resources'
-import { Banner, Button, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 interface Column { key: string; label: string; placeholder?: string }
 interface ListConfig { group: string; title: string; subtitle: string; columns: Column[] }
@@ -53,10 +54,13 @@ export function ManagedListPage({ list }: { list: keyof typeof CONFIGS }) {
 
   const { data } = useQuery({ queryKey: ['settings', cfg.group], queryFn: () => Settings.get<{ items?: Row[] }>(cfg.group) })
 
-  useEffect(() => {
+  // Copy loaded data into the form when it (re)loads — during render, not in an effect.
+  const [seen, setSeen] = useState<typeof data>(undefined)
+  if (data !== seen) {
+    setSeen(data)
     const items = (data as { items?: Row[] })?.items
     if (Array.isArray(items)) setRows(items)
-  }, [data])
+  }
 
   const save = useMutation({
     mutationFn: () => Settings.put(cfg.group, { items: rows.filter((r) => Object.values(r).some((v) => v)) }),

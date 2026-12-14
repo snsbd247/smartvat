@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { ChevronDown } from 'lucide-react'
 import { BOTTOM_ITEMS, NAV_GROUPS } from './navigation'
-import { useAuth } from '../auth/AuthContext'
+import { useAuth } from '../auth/useAuth'
 
 export function Sidebar({ modules }: { modules?: string[] }) {
   const { logout } = useAuth()

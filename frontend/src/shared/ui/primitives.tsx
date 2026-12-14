@@ -114,10 +114,3 @@ export function Banner({ kind, children }: { kind: 'error' | 'success'; children
   const c = kind === 'error' ? 'border-rose-200 bg-rose-50 text-rose-700' : 'border-emerald-200 bg-emerald-50 text-emerald-700'
   return <div className={`mb-4 rounded-lg border px-3 py-2 text-sm ${c}`}>{children}</div>
 }
-
-export function apiError(err: unknown): string {
-  const e = err as { response?: { data?: { message?: string; errors?: Record<string, string[]> } } }
-  const errors = e?.response?.data?.errors
-  if (errors) return Object.values(errors).flat()[0] ?? 'Validation failed.'
-  return e?.response?.data?.message ?? 'Something went wrong.'
-}

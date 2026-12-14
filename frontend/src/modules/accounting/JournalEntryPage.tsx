@@ -1,7 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
-import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 import { Accounts, Journals } from '../../shared/lib/resources'
 
 interface Line {
@@ -14,8 +15,7 @@ export function JournalEntryPage() {
   const qc = useQueryClient()
   const { data: accounts } = useQuery({ queryKey: ['accounts'], queryFn: Accounts.list })
 
-  const today = new Date().toISOString().slice(0, 10)
-  const [date, setDate] = useState(today)
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10))
   const [narration, setNarration] = useState('')
   const [lines, setLines] = useState<Line[]>([
     { account_id: '', debit: '', credit: '' },

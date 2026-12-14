@@ -2,7 +2,8 @@ import { type FormEvent, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Trash2 } from 'lucide-react'
 import { Inventory, Products, Warehouses } from '../../shared/lib/resources'
-import { Banner, Button, Field, PageHeader, Table, apiError, inputClass } from '../../shared/ui/primitives'
+import { Banner, Button, Field, PageHeader, Table, inputClass } from '../../shared/ui/primitives'
+import { apiError } from '../../shared/lib/errors'
 
 interface Line { product_id: string; counted_qty: string }
 interface Variance { product: string; system_qty: string; counted_qty: string; variance: string }
