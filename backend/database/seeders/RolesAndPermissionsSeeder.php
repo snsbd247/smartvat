@@ -54,8 +54,9 @@ class RolesAndPermissionsSeeder extends Seeder
 
         // super-admin is also short-circuited by Gate::before, but keep it complete.
         $superAdmin->syncPermissions(Permission::all());
-        $admin->syncPermissions($permissions);
-        $viewer->syncPermissions(array_filter($permissions, fn ($p) => str_ends_with($p, '.view')));
+        // Company admins never get the system-wide backup permissions.
+        $admin->syncPermissions(array_values(array_filter($permissions, fn ($p) => ! str_starts_with($p, 'backup.'))));
+        $viewer->syncPermissions(array_values(array_filter($permissions, fn ($p) => str_ends_with($p, '.view') && ! str_starts_with($p, 'backup.'))));
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

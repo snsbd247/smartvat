@@ -17,7 +17,7 @@ $fakeCreds = fn () => json_encode([
 ]);
 
 it('saves drive config and never returns the raw credentials', function () use ($fakeCreds) {
-    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    Sanctum::actingAs(makeUserInCompany($this->company, 'super-admin'));
 
     $this->withHeaders($this->headers)->putJson('/api/backup/drive-config', [
         'enabled' => true,
@@ -37,14 +37,14 @@ it('saves drive config and never returns the raw credentials', function () use (
 });
 
 it('rejects enabling drive without folder + credentials', function () {
-    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    Sanctum::actingAs(makeUserInCompany($this->company, 'super-admin'));
 
     $this->withHeaders($this->headers)->putJson('/api/backup/drive-config', ['enabled' => true])
         ->assertStatus(422);
 });
 
 it('rejects invalid service-account JSON', function () {
-    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    Sanctum::actingAs(makeUserInCompany($this->company, 'super-admin'));
 
     $this->withHeaders($this->headers)->putJson('/api/backup/drive-config', [
         'enabled' => false, 'credentials_json' => '{"not":"valid"}',
@@ -52,7 +52,7 @@ it('rejects invalid service-account JSON', function () {
 });
 
 it('keeps existing credentials when omitted on update', function () use ($fakeCreds) {
-    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    Sanctum::actingAs(makeUserInCompany($this->company, 'super-admin'));
     SystemSetting::put('backup.drive', ['enabled' => true, 'folder_id' => 'F1', 'credentials_json' => $fakeCreds()]);
 
     $this->withHeaders($this->headers)->putJson('/api/backup/drive-config', [
@@ -65,4 +65,12 @@ it('keeps existing credentials when omitted on update', function () use ($fakeCr
 it('denies drive config to a viewer', function () {
     Sanctum::actingAs(makeUserInCompany($this->company, 'viewer'));
     $this->withHeaders($this->headers)->getJson('/api/backup/drive-config')->assertStatus(403);
+});
+
+it('denies drive config and backups to a company admin (system-wide data)', function () {
+    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+    $this->withHeaders($this->headers)->getJson('/api/backup/drive-config')->assertStatus(403);
+    $this->withHeaders($this->headers)->putJson('/api/backup/drive-config', ['enabled' => false])->assertStatus(403);
+    $this->withHeaders($this->headers)->postJson('/api/backup/run')->assertStatus(403);
+    $this->withHeaders($this->headers)->getJson('/api/backup/jobs')->assertStatus(403);
 });

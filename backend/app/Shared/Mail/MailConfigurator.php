@@ -34,7 +34,7 @@ class MailConfigurator
         Config::set('mail.mailers.smtp.host', $host);
         Config::set('mail.mailers.smtp.port', (int) ($payload['port'] ?? 587));
         Config::set('mail.mailers.smtp.username', $payload['username'] ?? null);
-        Config::set('mail.mailers.smtp.password', $payload['password'] ?? null);
+        Config::set('mail.mailers.smtp.password', self::password($payload));
         $enc = $payload['encryption'] ?? 'tls';
         Config::set('mail.mailers.smtp.encryption', $enc === 'none' ? null : $enc);
 
@@ -42,5 +42,23 @@ class MailConfigurator
             Config::set('mail.from.address', $payload['from_address']);
             Config::set('mail.from.name', $payload['from_name'] ?? config('app.name'));
         }
+    }
+
+    /** The SMTP password, decrypted (older rows may still hold it in plain text). */
+    private static function password(array $payload): ?string
+    {
+        $value = $payload['password'] ?? null;
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (! empty($payload['password_encrypted'])) {
+            try {
+                return \Illuminate\Support\Facades\Crypt::decryptString($value);
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        return $value;
     }
 }

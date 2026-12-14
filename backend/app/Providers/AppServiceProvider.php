@@ -129,9 +129,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('reports-view', fn ($user) => $user->can('reports.view'));
         Gate::define('mis-view', fn ($user) => $user->can('mis.view'));
 
-        // Backup & system health.
-        Gate::define('backup-view', fn ($user) => $user->can('backup.view'));
-        Gate::define('backup-manage', fn ($user) => $user->can('backup.manage'));
+        // Backup & system health. A backup is the WHOLE database (every company) and
+        // the Drive destination is a system-wide setting, so no company-level role may
+        // touch it: only a super-admin (allowed by Gate::before above) passes.
+        Gate::define('backup-view', fn ($user) => false);
+        Gate::define('backup-manage', fn ($user) => false);
 
         // User management.
         Gate::define('user-view', fn ($user) => $user->can('user.view'));

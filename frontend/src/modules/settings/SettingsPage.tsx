@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Settings } from '../../shared/lib/resources'
 import { Banner, Button, Field, PageHeader, apiError, inputClass } from '../../shared/ui/primitives'
 
-type FieldType = 'text' | 'textarea' | 'number' | 'toggle' | 'select'
+type FieldType = 'text' | 'textarea' | 'number' | 'toggle' | 'select' | 'password'
 interface SettingField {
   key: string
   label: string
@@ -65,6 +65,7 @@ const SCHEMAS: Record<string, SettingSchema> = {
       { key: 'host', label: 'SMTP host', placeholder: 'smtp.example.com' },
       { key: 'port', label: 'Port', type: 'number', placeholder: '587' },
       { key: 'username', label: 'Username' },
+      { key: 'password', label: 'Password', type: 'password', help: 'Stored encrypted and never shown again. Leave blank to keep the saved password.' },
       { key: 'from_address', label: 'From address', placeholder: 'no-reply@easyvat365.xyz' },
       { key: 'from_name', label: 'From name', placeholder: 'PLASTEX ERP' },
       { key: 'encryption', label: 'Encryption', type: 'select', options: ['tls', 'ssl', 'none'] },
@@ -136,6 +137,15 @@ export function SettingsPage({ group }: { group: keyof typeof SCHEMAS }) {
                   <option value="">Select…</option>
                   {f.options?.map((o) => <option key={o} value={o}>{o}</option>)}
                 </select>
+              ) : f.type === 'password' ? (
+                <input
+                  className={inputClass}
+                  type="password"
+                  autoComplete="new-password"
+                  value={String(val ?? '')}
+                  placeholder={form[`${f.key}_set`] ? '•••••••• (saved)' : ''}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
               ) : (
                 <input className={inputClass} type={f.type === 'number' ? 'number' : 'text'} value={String(val ?? '')} placeholder={f.placeholder} onChange={(e) => set(f.key, f.type === 'number' ? e.target.value : e.target.value)} />
               )}

@@ -169,10 +169,20 @@ class AuthController extends Controller
     /**
      * Begin two-factor setup: generate a secret and return the provisioning URI.
      * The secret is stored but 2FA is not active until confirmed with a valid code.
+     * Needs the account password, and is refused while 2FA is already on (it would
+     * otherwise switch 2FA off without a password — use disable first).
      */
     public function enableTwoFactor(Request $request): JsonResponse
     {
+        $data = $request->validate(['password' => ['required', 'string']]);
         $user = $request->user();
+
+        if (! Hash::check($data['password'], $user->password)) {
+            throw ValidationException::withMessages(['password' => ['The password is incorrect.']]);
+        }
+        if ($user->two_factor_enabled) {
+            throw ValidationException::withMessages(['password' => ['Two-factor authentication is already enabled. Disable it first.']]);
+        }
         $secret = \App\Shared\Security\Totp::generateSecret();
         $user->forceFill(['two_factor_secret' => $secret, 'two_factor_enabled' => false])->save();
 

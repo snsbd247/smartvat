@@ -80,3 +80,32 @@ it('changes the password after verifying the current one', function () {
 
     expect(\Illuminate\Support\Facades\Hash::check('new-password', $user->fresh()->password))->toBeTrue();
 });
+
+it('stores the SMTP password encrypted, never returns it, and hides email settings from viewers', function () {
+    Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+
+    $this->withHeaders($this->headers)
+        ->putJson('/api/settings/email', ['payload' => ['host' => 'smtp.test', 'username' => 'u', 'password' => 'Sup3rSecret']])
+        ->assertOk()
+        ->assertJsonPath('payload.password_set', true)
+        ->assertJsonMissingPath('payload.password');
+
+    $raw = \App\Modules\Settings\Models\Setting::where('group', 'email')->first()->payload;
+    expect($raw['password'])->not->toBe('Sup3rSecret');
+    expect(\Illuminate\Support\Facades\Crypt::decryptString($raw['password']))->toBe('Sup3rSecret');
+
+    // Blank password on a later save keeps the stored one.
+    $this->withHeaders($this->headers)
+        ->putJson('/api/settings/email', ['payload' => ['host' => 'smtp2.test', 'password' => '']])
+        ->assertOk();
+    \App\Shared\Mail\MailConfigurator::apply($this->company->id);
+    expect(config('mail.mailers.smtp.password'))->toBe('Sup3rSecret');
+    expect(config('mail.mailers.smtp.host'))->toBe('smtp2.test');
+
+    $this->withHeaders($this->headers)->getJson('/api/settings/email')
+        ->assertOk()->assertJsonMissingPath('payload.password');
+
+    Sanctum::actingAs(makeUserInCompany($this->company, 'viewer'));
+    $this->withHeaders($this->headers)->getJson('/api/settings/email')->assertStatus(403);
+    $this->withHeaders($this->headers)->getJson('/api/settings/general')->assertOk();
+});

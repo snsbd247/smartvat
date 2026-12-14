@@ -15,8 +15,8 @@ export function TwoFactorPage() {
   const enabled = me?.two_factor_enabled
 
   const begin = useMutation({
-    mutationFn: () => Profile.enable2fa(),
-    onSuccess: (d) => { setSetup(d); setMsg(null) },
+    mutationFn: () => Profile.enable2fa(password),
+    onSuccess: (d) => { setSetup(d); setPassword(''); setMsg(null) },
     onError: (e) => setMsg({ kind: 'error', text: apiError(e) }),
   })
   const confirm = useMutation({
@@ -47,7 +47,12 @@ export function TwoFactorPage() {
         </div>
 
         {!enabled && !setup && (
-          <Button onClick={() => begin.mutate()} disabled={begin.isPending}>{begin.isPending ? 'Preparing…' : 'Enable two-factor'}</Button>
+          <div className="space-y-3">
+            <Field label="Enter your password to start setup">
+              <input className={inputClass} type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" />
+            </Field>
+            <Button onClick={() => begin.mutate()} disabled={begin.isPending || !password}>{begin.isPending ? 'Preparing…' : 'Enable two-factor'}</Button>
+          </div>
         )}
 
         {!enabled && setup && (

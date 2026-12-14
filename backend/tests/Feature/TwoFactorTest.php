@@ -24,7 +24,9 @@ it('generates and verifies a TOTP code', function () {
 it('enables, confirms and enforces two-factor on login', function () {
     Sanctum::actingAs($this->user);
 
-    $enable = $this->postJson('/api/auth/2fa/enable')->assertOk()->json();
+    $this->postJson('/api/auth/2fa/enable')->assertStatus(422); // password required
+    $this->postJson('/api/auth/2fa/enable', ['password' => 'wrong'])->assertStatus(422);
+    $enable = $this->postJson('/api/auth/2fa/enable', ['password' => 'secret123'])->assertOk()->json();
     expect($enable['secret'])->not->toBeEmpty();
     expect($enable['otpauth_uri'])->toContain('otpauth://totp/');
 
@@ -60,4 +62,14 @@ it('disables two-factor with the correct password', function () {
     $this->postJson('/api/auth/2fa/disable', ['password' => 'wrong'])->assertStatus(422);
     $this->postJson('/api/auth/2fa/disable', ['password' => 'secret123'])->assertOk();
     expect($this->user->fresh()->two_factor_enabled)->toBeFalse();
+});
+
+it('cannot switch two-factor off through the enable endpoint', function () {
+    $secret = Totp::generateSecret();
+    $this->user->forceFill(['two_factor_secret' => $secret, 'two_factor_enabled' => true])->save();
+    Sanctum::actingAs($this->user);
+
+    $this->postJson('/api/auth/2fa/enable', ['password' => 'secret123'])->assertStatus(422);
+    expect($this->user->fresh()->two_factor_enabled)->toBeTrue();
+    expect($this->user->fresh()->two_factor_secret)->toBe($secret);
 });
