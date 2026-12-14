@@ -19,6 +19,7 @@ export function GoodsReceiptPage() {
 
   const [supplier, setSupplier] = useState('')
   const [warehouse, setWarehouse] = useState('')
+  const [challan, setChallan] = useState({ no: '', date: '', reference: '' })
   const [lines, setLines] = useState<Line[]>([{ product_id: '', qty: '', unit_cost: '' }])
   const [msg, setMsg] = useState<{ kind: 'error' | 'success'; text: string } | null>(null)
 
@@ -27,12 +28,16 @@ export function GoodsReceiptPage() {
       Inventory.goodsReceipt({
         supplier_id: Number(supplier),
         warehouse_id: Number(warehouse),
+        supplier_challan_no: challan.no || undefined,
+        supplier_challan_date: challan.date || undefined,
+        reference: challan.reference || undefined,
         lines: lines.map((l) => ({ product_id: Number(l.product_id), qty: Number(l.qty), unit_cost: Number(l.unit_cost) })),
       }),
     onSuccess: (res: unknown) => {
       const grn = (res as { grn_no?: string }).grn_no
       setMsg({ kind: 'success', text: `Goods receipt ${grn ?? ''} posted — stock and GL updated.` })
       setLines([{ product_id: '', qty: '', unit_cost: '' }])
+      setChallan({ no: '', date: '', reference: '' })
       qc.invalidateQueries({ queryKey: ['stock'] })
       qc.invalidateQueries({ queryKey: ['dashboard'] })
     },
@@ -66,6 +71,15 @@ export function GoodsReceiptPage() {
               <option value="">Select warehouse…</option>
               {warehouses?.map((w) => <option key={w.id} value={w.id}>{w.name}</option>)}
             </select>
+          </Field>
+          <Field label="Supplier challan no.">
+            <input className={inputClass} value={challan.no} onChange={(e) => setChallan((c) => ({ ...c, no: e.target.value }))} />
+          </Field>
+          <Field label="Supplier challan date">
+            <input className={inputClass} type="date" value={challan.date} onChange={(e) => setChallan((c) => ({ ...c, date: e.target.value }))} />
+          </Field>
+          <Field label="Reference (vehicle, gate pass…)">
+            <input className={inputClass} value={challan.reference} onChange={(e) => setChallan((c) => ({ ...c, reference: e.target.value }))} />
           </Field>
         </div>
 

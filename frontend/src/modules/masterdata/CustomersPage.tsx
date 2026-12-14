@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ResourceListPage } from '../../shared/ui/ResourceListPage'
 import { Customers, type Party } from '../../shared/lib/resources'
 
@@ -11,7 +12,11 @@ export function CustomersPage() {
       createFn={(b) => Customers.create(b)}
       columns={[
         { key: 'code', label: 'Code' },
-        { key: 'name', label: 'Name' },
+        {
+          key: 'name',
+          label: 'Name',
+          render: (r) => <Link className="font-medium text-brand hover:underline" to={`/master-data/customers/${r.id}`}>{r.name}</Link>,
+        },
         { key: 'status', label: 'Status' },
       ]}
       fields={[

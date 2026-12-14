@@ -107,6 +107,8 @@ class PurchaseService
             $grn = GoodsReceiptNote::create([
                 'company_id' => $companyId,
                 'grn_no' => $this->numbers->next('grn', 'GRN-'),
+                'supplier_challan_no' => $data['supplier_challan_no'] ?? null,
+                'supplier_challan_date' => $data['supplier_challan_date'] ?? null,
                 'supplier_id' => $data['supplier_id'],
                 'purchase_order_id' => $data['purchase_order_id'] ?? null,
                 'warehouse_id' => $data['warehouse_id'],

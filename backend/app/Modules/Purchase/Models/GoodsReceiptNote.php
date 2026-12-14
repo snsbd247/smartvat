@@ -13,10 +13,10 @@ class GoodsReceiptNote extends Model
 
     protected $fillable = [
         'company_id', 'grn_no', 'supplier_id', 'purchase_order_id', 'warehouse_id',
-        'date', 'reference', 'status', 'total_value', 'created_by',
+        'date', 'reference', 'supplier_challan_no', 'supplier_challan_date', 'status', 'total_value', 'created_by',
     ];
 
-    protected $casts = ['date' => 'date', 'total_value' => 'decimal:4'];
+    protected $casts = ['date' => 'date', 'supplier_challan_date' => 'date', 'total_value' => 'decimal:4'];
 
     public function supplier(): BelongsTo
     {

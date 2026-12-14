@@ -29,6 +29,15 @@ class SupplierController extends Controller
         return response()->json(Supplier::create($request->validated()), 201);
     }
 
+    /** Profile: details, balances and every document for this supplier. */
+    public function profile(Request $request, Supplier $supplier, \App\Shared\Parties\PartyProfileService $profiles): JsonResponse
+    {
+        $this->authorize('view', $supplier);
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+
+        return response()->json($profiles->supplier($supplier, $data['from'] ?? null, $data['to'] ?? null));
+    }
+
     public function show(Supplier $supplier): JsonResponse
     {
         $this->authorize('view', $supplier);

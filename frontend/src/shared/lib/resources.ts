@@ -42,6 +42,19 @@ export const Products = {
   list: () => list<Product>('/products?per_page=100'),
   create: (body: Partial<Product>) => api.post('/products', body).then((r) => r.data),
 }
+export type ProfileLine = Record<string, string | null>
+export type ProfileDoc = { id: number; number: string; date?: string | null; status?: string; lines?: ProfileLine[] } & Record<string, unknown>
+export interface PartyProfile {
+  party: Record<string, string | number | null>
+  summary: Record<string, string> & { counts: Record<string, number> }
+  [list: string]: unknown
+}
+export const Profiles = {
+  customer: (id: number, from?: string, to?: string) =>
+    api.get<PartyProfile>(`/customers/${id}/profile`, { params: { from: from || undefined, to: to || undefined } }).then((r) => r.data),
+  supplier: (id: number, from?: string, to?: string) =>
+    api.get<PartyProfile>(`/suppliers/${id}/profile`, { params: { from: from || undefined, to: to || undefined } }).then((r) => r.data),
+}
 export const Suppliers = {
   list: () => list<Party>('/suppliers?per_page=100'),
   create: (body: Partial<Party>) => api.post('/suppliers', body).then((r) => r.data),
@@ -113,6 +126,9 @@ export const Inventory = {
   goodsReceipt: (body: {
     supplier_id: number
     warehouse_id: number
+    supplier_challan_no?: string
+    supplier_challan_date?: string
+    reference?: string
     lines: { product_id: number; qty: number; unit_cost: number }[]
   }) => api.post('/goods-receipts', body).then((r) => r.data),
   issue: (body: { warehouse_id: number; lines: { product_id: number; qty: number }[] }) =>

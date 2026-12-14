@@ -29,6 +29,15 @@ class CustomerController extends Controller
         return response()->json(Customer::create($request->validated()), 201);
     }
 
+    /** Profile: details, balances and every document for this customer. */
+    public function profile(Request $request, Customer $customer, \App\Shared\Parties\PartyProfileService $profiles): JsonResponse
+    {
+        $this->authorize('view', $customer);
+        $data = $request->validate(['from' => ['nullable', 'date'], 'to' => ['nullable', 'date']]);
+
+        return response()->json($profiles->customer($customer, $data['from'] ?? null, $data['to'] ?? null));
+    }
+
     public function show(Customer $customer): JsonResponse
     {
         $this->authorize('view', $customer);

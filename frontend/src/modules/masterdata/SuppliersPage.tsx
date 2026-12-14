@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { ResourceListPage } from '../../shared/ui/ResourceListPage'
 import { Suppliers, type Party } from '../../shared/lib/resources'
 
@@ -11,7 +12,11 @@ export function SuppliersPage() {
       createFn={(b) => Suppliers.create(b)}
       columns={[
         { key: 'code', label: 'Code' },
-        { key: 'name', label: 'Name' },
+        {
+          key: 'name',
+          label: 'Name',
+          render: (r) => <Link className="font-medium text-brand hover:underline" to={`/master-data/suppliers/${r.id}`}>{r.name}</Link>,
+        },
         { key: 'status', label: 'Status' },
       ]}
       fields={[

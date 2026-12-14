@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from './primitives'
@@ -15,6 +15,7 @@ export interface FieldDef {
 export interface ColumnDef<T> {
   key: keyof T
   label: string
+  render?: (row: T) => ReactNode
 }
 
 export function ResourceListPage<T extends { id: number }>({
@@ -80,7 +81,7 @@ export function ResourceListPage<T extends { id: number }>({
             <tr key={row.id} className="text-ink">
               {columns.map((c) => (
                 <td key={String(c.key)} className="px-4 py-2.5">
-                  {String(row[c.key] ?? '')}
+                  {c.render ? c.render(row) : String(row[c.key] ?? '')}
                 </td>
               ))}
             </tr>

@@ -85,6 +85,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::apiResource('products', ProductController::class);
 
         // Purchase (always-on module): suppliers + procure-to-pay.
+        Route::get('suppliers/{supplier}/profile', [SupplierController::class, 'profile'])->name('supplier.profile');
         Route::apiResource('suppliers', SupplierController::class);
         Route::post('purchase-orders', [PurchaseController::class, 'storeOrder'])->name('po.store');
         Route::post('purchase-orders/{purchaseOrder}/approve', [PurchaseController::class, 'approveOrder'])->name('po.approve');
@@ -100,6 +101,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('import-shipments/{importShipment}/receive', [ImportController::class, 'receive'])->name('import.receive');
 
         // Sales (always-on module): customers + local/export order-to-cash.
+        Route::get('customers/{customer}/profile', [CustomerController::class, 'profile'])->name('customer.profile');
         Route::apiResource('customers', CustomerController::class);
         Route::get('sales-orders', [SalesController::class, 'orders'])->name('so.index');
         Route::post('sales-orders', [SalesController::class, 'storeOrder'])->name('so.store');

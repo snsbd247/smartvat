@@ -13,6 +13,7 @@ const DashboardPage = lazy(() => import('./modules/dashboard/DashboardPage').the
 const ProductsPage = lazy(() => import('./modules/masterdata/ProductsPage').then((m) => ({ default: m.ProductsPage })))
 const BulkImportPage = lazy(() => import('./modules/masterdata/BulkImportPage').then((m) => ({ default: m.BulkImportPage })))
 const SuppliersPage = lazy(() => import('./modules/masterdata/SuppliersPage').then((m) => ({ default: m.SuppliersPage })))
+const PartyProfilePage = lazy(() => import('./modules/masterdata/PartyProfilePage').then((m) => ({ default: m.PartyProfilePage })))
 const CustomersPage = lazy(() => import('./modules/masterdata/CustomersPage').then((m) => ({ default: m.CustomersPage })))
 const StockOverviewPage = lazy(() => import('./modules/inventory/StockOverviewPage').then((m) => ({ default: m.StockOverviewPage })))
 const GoodsReceiptPage = lazy(() => import('./modules/inventory/GoodsReceiptPage').then((m) => ({ default: m.GoodsReceiptPage })))
@@ -183,6 +184,8 @@ export default function App() {
         <Route path="master-data/bom" element={<BomsPage />} />
         <Route path="master-data/suppliers" element={<SuppliersPage />} />
         <Route path="master-data/customers" element={<CustomersPage />} />
+        <Route path="master-data/customers/:id" element={<PartyProfilePage kind="customer" />} />
+        <Route path="master-data/suppliers/:id" element={<PartyProfilePage kind="supplier" />} />
         <Route path="master-data/tax-codes" element={<VatRatesPage />} />
         <Route path="master-data/currencies" element={<ManagedListPage list="currencies" />} />
         <Route path="master-data/coa" element={<ChartOfAccountsPage />} />
