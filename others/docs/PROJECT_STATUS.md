@@ -200,5 +200,8 @@ Last updated: 2026-12-14
 - Accounting/stock correctness fixes (reversal locking, period check, rounding, delivery and
   return caps, return cost), LIFO removed, product guards, CSV parsing.
 - Frontend lazy-loading, lint clean. Tests: 218 Pest + 14 Vitest.
-- Still open: token kept in localStorage (consider httpOnly cookie / SPA auth); note mappings
-  still need practitioner verification; full Mushak 9.1 form layout.
+- Follow-up (same day): token moved to an httpOnly cookie; full Mushak 9.1 form laid out from
+  the note master; practitioner verification workflow (vat.verify, vat-practitioner role,
+  legal reference, maker-checker, verification queue). Tests: 222 Pest + 17 Vitest.
+- Human step that code cannot do: a qualified VAT practitioner must enter/verify the note
+  catalogue and approve the mappings for each company before the 9.1 return is final.

@@ -188,6 +188,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('vat/transaction-types', [VatController::class, 'storeType'])->name('vat.type');
         Route::post('vat/tax-treatments', [VatController::class, 'storeTreatment'])->name('vat.treatment');
         Route::post('vat/notes', [VatController::class, 'storeNote'])->name('vat.note');
+        Route::patch('vat/notes/{note}', [VatController::class, 'updateNote'])->name('vat.note.update');
+        Route::patch('vat/notes/{note}/verify', [VatController::class, 'verifyNote'])->name('vat.note.verify');
+        Route::get('vat/return-form', [VatController::class, 'returnForm'])->name('vat.return.form');
+        Route::get('vat/verification-queue', [VatController::class, 'verificationQueue'])->name('vat.verification.queue');
         Route::post('vat/mappings', [VatController::class, 'storeMapping'])->name('vat.mapping');
         Route::patch('vat/mappings/{mapping}/approve', [VatController::class, 'approveMapping'])->name('vat.mapping.approve');
         Route::post('vat/classify', [VatController::class, 'classify'])->name('vat.classify');

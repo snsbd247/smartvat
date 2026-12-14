@@ -69,6 +69,7 @@ class VatClassifier
                 'vat_rate_code' => $p['vat_rate'] ?? null,
                 'category_code' => $p['category'] ?? null,
                 'taxable_amount' => $p['taxable_amount'] ?? 0,
+                'sd_amount' => $p['sd_amount'] ?? 0,
                 'vat_amount' => $p['vat_amount'] ?? 0,
                 'vat_return_note_id' => $result['vat_return_note_id'],
                 'subform' => $result['subform'],

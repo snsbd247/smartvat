@@ -5,7 +5,7 @@ import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../
 import { apiError } from '../../shared/lib/errors'
 import { Vat } from '../../shared/lib/resources'
 
-const TX = ['local_sale', 'export_sale', 'local_purchase', 'import_purchase', 'service_purchase']
+const TX = ['local_sale', 'export_sale', 'sales_return', 'local_purchase', 'import_purchase', 'service_purchase']
 const TREAT = ['standard', 'zero_rated', 'exempt']
 
 export function VatMappingsPage() {
@@ -21,9 +21,11 @@ export function VatMappingsPage() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ['vat-mappings'] }); setOpen(false); setForm({}) },
     onError: (e) => setError(apiError(e)),
   })
+  const [approveError, setApproveError] = useState<string | null>(null)
   const approve = useMutation({
     mutationFn: (id: number) => Vat.approveMapping(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['vat-mappings'] }),
+    onSuccess: () => { setApproveError(null); qc.invalidateQueries({ queryKey: ['vat-mappings'] }) },
+    onError: (e) => setApproveError(apiError(e)),
   })
 
   const noteCode = (id: number) => notes?.find((n) => n.id === id)?.code ?? `#${id}`
@@ -32,9 +34,10 @@ export function VatMappingsPage() {
     <div>
       <PageHeader
         title="VAT Note Mappings"
-        subtitle="Classification → Mushak 9.1 Note. Approve = practitioner-verified before it can classify."
+        subtitle="Classification → Mushak 9.1 Note. Approval needs a VAT practitioner (not the person who entered it) and a verified note."
         action={<Button onClick={() => { setOpen(true); setError(null) }}><Plus size={16} /> New Mapping</Button>}
       />
+      {approveError && <Banner kind="error">{approveError}</Banner>}
       <Table head={['Txn Type', 'Treatment', 'Rate', 'Note', 'Approval', '']}>
         {(mappings ?? []).map((m) => (
           <tr key={m.id} className="text-ink">

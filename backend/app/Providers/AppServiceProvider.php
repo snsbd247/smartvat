@@ -115,6 +115,7 @@ class AppServiceProvider extends ServiceProvider
 
         // VAT / Mushak.
         Gate::define('vat-manage', fn ($user) => $user->can('vat.manage'));
+        Gate::define('vat-verify', fn ($user) => $user->can('vat.verify'));
         Gate::define('vat-view', fn ($user) => $user->can('vat.view'));
 
         // VDS.

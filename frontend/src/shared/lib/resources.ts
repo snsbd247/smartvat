@@ -367,7 +367,37 @@ export interface ReportDef {
   rows: Record<string, string | number>[]
 }
 export interface VatRate { id: number; code: string; rate: string; effective_from: string | null }
-export interface VatNote { id: number; code: string; title: string; subform: string | null; verification_status: string }
+export interface VatNote {
+  id: number
+  code: string
+  title: string
+  subform: string | null
+  form_part: string | null
+  sort_order: number
+  legal_ref: string | null
+  verification_status: string
+  verified_by: number | null
+  verified_at: string | null
+}
+export interface Mushak91Amounts { value: string; sd: string; vat: string }
+export interface Mushak91Form {
+  taxpayer: { name: string | null; bin: string | null; address: string | null; phone: string | null; email: string | null }
+  period: { from: string; to: string }
+  status: 'ready' | 'draft'
+  issues: string[]
+  parts: {
+    part: string
+    notes: (Mushak91Amounts & { id: number; code: string; title: string; subform: string | null; legal_ref: string | null; verified: boolean; count: number })[]
+    totals: Mushak91Amounts
+  }[]
+  review_required: Mushak91Amounts & { count: number }
+  ledger: { output_vat: string; input_vat: string; vat_payable: string; sd_payable: string; sd_output: string; non_rebatable_vat: string }
+}
+export interface VatVerificationQueue {
+  notes: { id: number; code: string; title: string; form_part: string | null; legal_ref: string | null }[]
+  mappings: { id: number; transaction_type_code: string; tax_treatment_code: string; vat_return_note_id: number }[]
+  review_required_lines: number
+}
 export interface VatMapping {
   id: number
   transaction_type_code: string
@@ -382,9 +412,15 @@ export const Vat = {
   createRate: (b: Record<string, string>) => api.post('/vat/rates', b).then((r) => r.data),
   notes: () => api.get<VatNote[]>('/vat/notes').then((r) => r.data),
   createNote: (b: Record<string, string>) => api.post('/vat/notes', b).then((r) => r.data),
+  updateNote: (id: number, b: Record<string, unknown>) => api.patch(`/vat/notes/${id}`, b).then((r) => r.data),
+  verifyNote: (id: number) => api.patch(`/vat/notes/${id}/verify`).then((r) => r.data),
+  returnForm: (from: string, to: string) =>
+    api.get<Mushak91Form>('/vat/return-form', { params: { from, to } }).then((r) => r.data),
+  verificationQueue: () => api.get<VatVerificationQueue>('/vat/verification-queue').then((r) => r.data),
   mappings: () => api.get<VatMapping[]>('/vat/mappings').then((r) => r.data),
   createMapping: (b: Record<string, unknown>) => api.post('/vat/mappings', b).then((r) => r.data),
-  approveMapping: (id: number) => api.patch(`/vat/mappings/${id}/approve`).then((r) => r.data),
+  approveMapping: (id: number, verificationRef?: string) =>
+    api.patch(`/vat/mappings/${id}/approve`, verificationRef ? { verification_ref: verificationRef } : {}).then((r) => r.data),
   classify: (b: Record<string, unknown>) => api.post('/vat/classify', b).then((r) => r.data),
   unmapped: () => api.get<{ rows: Record<string, string>[] }>('/vat/unmapped').then((r) => r.data.rows),
   types: () => api.get<{ id: number; code: string; name: string }[]>('/vat/transaction-types').then((r) => r.data),

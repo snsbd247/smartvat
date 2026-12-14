@@ -127,7 +127,7 @@ class SalesService
                 $this->tax->classify(
                     $export ? 'export_sale' : 'local_sale', $l['_treatment'], $l['_rate_code'],
                     $invoice->date->toDateString(), Num::add($l['_value_bc'], $l['_sd']), $l['_vat'],
-                    'sales_invoice', $invoice->id, (string) $line->id,
+                    'sales_invoice', $invoice->id, (string) $line->id, $l['_sd'],
                 );
             }
 
@@ -596,7 +596,7 @@ class SalesService
                     $this->tax->classify(
                         'sales_return', (string) ($il->tax_treatment ?? 'standard'), $il->vat_rate_code,
                         $return->date->toDateString(), Num::add($valueBc, $t['sd']), $t['vat'],
-                        'sales_return', $return->id, (string) $il->id,
+                        'sales_return', $return->id, (string) $il->id, $t['sd'],
                     );
                 }
 

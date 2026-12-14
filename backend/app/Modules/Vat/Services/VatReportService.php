@@ -2,7 +2,10 @@
 
 namespace App\Modules\Vat\Services;
 
+use App\Modules\Organization\Models\Company;
 use App\Modules\Vat\Models\VatClassification;
+use App\Modules\Vat\Models\VatNoteMapping;
+use App\Shared\Tenancy\CurrentCompany;
 use App\Modules\Vat\Models\VatReturnNote;
 use App\Modules\Purchase\Models\PurchaseInvoiceLine;
 use App\Modules\Purchase\Models\PurchaseReturn;
@@ -29,9 +32,11 @@ class VatReportService
         $summary = [];
         foreach ($rows as $noteId => $group) {
             $taxable = Num::zero();
+            $sd = Num::zero();
             $vat = Num::zero();
             foreach ($group as $c) {
                 $taxable = Num::add($taxable, (string) $c->taxable_amount);
+                $sd = Num::add($sd, (string) $c->sd_amount);
                 $vat = Num::add($vat, (string) $c->vat_amount);
             }
             $summary[] = [
@@ -39,6 +44,7 @@ class VatReportService
                 'note_code' => $notes[$noteId]->code ?? null,
                 'note_title' => $notes[$noteId]->title ?? null,
                 'taxable_amount' => $taxable,
+                'sd_amount' => $sd,
                 'vat_amount' => $vat,
                 'count' => $group->count(),
             ];
@@ -126,6 +132,117 @@ class VatReportService
                 'vat_payable' => Num::sub($netOutput, $netInput),
                 'sd_payable' => Num::sub($outSd, $cnSd),
             ],
+        ];
+    }
+
+    /**
+     * The full Mushak 9.1 return for a period. Parts, note numbers, titles and order
+     * all come from the company's note master (entered and verified by a VAT
+     * practitioner); nothing statutory is hard-coded here. Each note shows the
+     * value, SD and VAT classified to it; lines without a verified mapping are
+     * listed separately and keep the return in draft.
+     */
+    public function returnForm(string $from, string $to): array
+    {
+        $company = Company::find(app(CurrentCompany::class)->idOrFail());
+
+        $classified = VatClassification::query()
+            ->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)
+            ->get();
+
+        $byNote = [];
+        $pending = ['count' => 0, 'value' => Num::zero(), 'sd' => Num::zero(), 'vat' => Num::zero()];
+        foreach ($classified as $c) {
+            $value = Num::sub((string) $c->taxable_amount, (string) $c->sd_amount);
+            if ($c->status !== 'classified' || $c->vat_return_note_id === null) {
+                $pending['count']++;
+                $pending['value'] = Num::add($pending['value'], $value);
+                $pending['sd'] = Num::add($pending['sd'], (string) $c->sd_amount);
+                $pending['vat'] = Num::add($pending['vat'], (string) $c->vat_amount);
+
+                continue;
+            }
+            $row = $byNote[$c->vat_return_note_id] ?? ['value' => Num::zero(), 'sd' => Num::zero(), 'vat' => Num::zero(), 'count' => 0];
+            $row['value'] = Num::add($row['value'], $value);
+            $row['sd'] = Num::add($row['sd'], (string) $c->sd_amount);
+            $row['vat'] = Num::add($row['vat'], (string) $c->vat_amount);
+            $row['count']++;
+            $byNote[$c->vat_return_note_id] = $row;
+        }
+
+        $notes = VatReturnNote::query()
+            ->where(fn ($q) => $q->whereNull('effective_from')->orWhereDate('effective_from', '<=', $to))
+            ->get()
+            ->sort(fn ($a, $b) => [$a->sort_order, $a->code] <=> [$b->sort_order, $b->code] ?: strnatcmp($a->code, $b->code))
+            ->values();
+
+        $parts = [];
+        $unverifiedUsed = 0;
+        foreach ($notes as $n) {
+            $amt = $byNote[$n->id] ?? null;
+            if ($amt !== null && $n->verification_status !== 'verified') {
+                $unverifiedUsed++;
+            }
+            $key = $n->form_part ?: 'Other notes (part not set)';
+            $parts[$key] ??= ['part' => $key, 'order' => $n->sort_order, 'notes' => [],
+                'totals' => ['value' => Num::zero(), 'sd' => Num::zero(), 'vat' => Num::zero()]];
+            $parts[$key]['notes'][] = [
+                'id' => $n->id,
+                'code' => $n->code,
+                'title' => $n->title,
+                'subform' => $n->subform,
+                'legal_ref' => $n->legal_ref,
+                'verified' => $n->verification_status === 'verified',
+                'value' => $amt['value'] ?? '0',
+                'sd' => $amt['sd'] ?? '0',
+                'vat' => $amt['vat'] ?? '0',
+                'count' => $amt['count'] ?? 0,
+            ];
+            foreach (['value', 'sd', 'vat'] as $f) {
+                $parts[$key]['totals'][$f] = Num::add($parts[$key]['totals'][$f], $amt[$f] ?? '0');
+            }
+        }
+        $parts = array_values($parts);
+        usort($parts, fn ($a, $b) => $a['order'] <=> $b['order']);
+
+        $summary = $this->returnSummary($from, $to);
+        $issues = [];
+        if ($notes->isEmpty()) {
+            $issues[] = 'No Mushak 9.1 note numbers are configured yet.';
+        }
+        if ($pending['count'] > 0) {
+            $issues[] = "{$pending['count']} line(s) have no verified note mapping (review required).";
+        }
+        if ($unverifiedUsed > 0) {
+            $issues[] = "{$unverifiedUsed} note(s) with amounts are not verified by a practitioner.";
+        }
+
+        return [
+            'taxpayer' => [
+                'name' => $company?->legal_name ?: $company?->name,
+                'bin' => $company?->bin,
+                'address' => $company?->address,
+                'phone' => $company?->phone,
+                'email' => $company?->email,
+            ],
+            'period' => ['from' => $from, 'to' => $to],
+            'status' => $issues === [] ? 'ready' : 'draft',
+            'issues' => $issues,
+            'parts' => $parts,
+            'review_required' => $pending,
+            'ledger' => $summary['net'] + ['sd_output' => $summary['output']['sd'], 'non_rebatable_vat' => $summary['purchases']['non_rebatable_vat']],
+        ];
+    }
+
+    /** Work waiting for a VAT practitioner. */
+    public function verificationQueue(): array
+    {
+        return [
+            'notes' => VatReturnNote::where('verification_status', '!=', 'verified')->orderBy('sort_order')->orderBy('code')
+                ->get(['id', 'code', 'title', 'form_part', 'legal_ref', 'created_by'])->all(),
+            'mappings' => VatNoteMapping::where('approval_status', '!=', 'approved')->orderBy('id')
+                ->get(['id', 'transaction_type_code', 'tax_treatment_code', 'vat_rate_code', 'category_code', 'vat_return_note_id', 'created_by'])->all(),
+            'review_required_lines' => VatClassification::where('status', 'review_required')->count(),
         ];
     }
 

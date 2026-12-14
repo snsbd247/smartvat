@@ -84,7 +84,7 @@ class InvoiceTax
 
     /** Record a Mushak 9.1 classification for one invoice line. */
     public function classify(string $transactionType, string $treatment, ?string $rateCode, string $date,
-        string $taxable, string $vat, string $sourceType, int $sourceId, string $lineRef): void
+        string $taxable, string $vat, string $sourceType, int $sourceId, string $lineRef, string $sd = '0'): void
     {
         $this->classifier->classify([
             'transaction_type' => $transactionType,
@@ -92,6 +92,7 @@ class InvoiceTax
             'vat_rate' => $rateCode,
             'date' => $date,
             'taxable_amount' => $taxable,
+            'sd_amount' => $sd,
             'vat_amount' => $vat,
             'source_type' => $sourceType,
             'source_id' => $sourceId,

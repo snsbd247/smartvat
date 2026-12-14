@@ -100,6 +100,7 @@ const DocumentRepositoryPage = lazy(() => import('./modules/documents/DocumentRe
 const DocumentAccessPage = lazy(() => import('./modules/documents/DocumentAccessPage').then((m) => ({ default: m.DocumentAccessPage })))
 const SalesInvoicesPage = lazy(() => import('./modules/sales/SalesInvoicesPage').then((m) => ({ default: m.SalesInvoicesPage })))
 const Mushak63PrintPage = lazy(() => import('./modules/vat/Mushak63PrintPage').then((m) => ({ default: m.Mushak63PrintPage })))
+const Mushak91PrintPage = lazy(() => import('./modules/vat/Mushak91PrintPage').then((m) => ({ default: m.Mushak91PrintPage })))
 const VatReturnSummaryPage = lazy(() => import('./modules/vat/VatReturnSummaryPage').then((m) => ({ default: m.VatReturnSummaryPage })))
 
 function RequireAuth({ children }: { children: ReactNode }) {
@@ -129,6 +130,14 @@ export default function App() {
         element={
           <RequireAuth>
             <Mushak63PrintPage />
+          </RequireAuth>
+        }
+      />
+      <Route
+        path="/print/mushak-9-1"
+        element={
+          <RequireAuth>
+            <Mushak91PrintPage />
           </RequireAuth>
         }
       />

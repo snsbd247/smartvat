@@ -30,7 +30,7 @@ class RolesAndPermissionsSeeder extends Seeder
             'production.view', 'production.manage',
             'accounting.view', 'accounting.manage',
             'asset.view', 'asset.manage',
-            'vat.view', 'vat.manage',
+            'vat.view', 'vat.manage', 'vat.verify',
             'vds.view', 'vds.manage',
             'jobwork.view', 'jobwork.manage',
             'reports.view', 'mis.view',
@@ -51,12 +51,16 @@ class RolesAndPermissionsSeeder extends Seeder
         $superAdmin = Role::findOrCreate('super-admin', 'web');
         $admin = Role::findOrCreate('admin', 'web');
         $viewer = Role::findOrCreate('viewer', 'web');
+        // A VAT practitioner verifies note numbers and mappings; nothing else.
+        $practitioner = Role::findOrCreate('vat-practitioner', 'web');
 
         // super-admin is also short-circuited by Gate::before, but keep it complete.
         $superAdmin->syncPermissions(Permission::all());
         // Company admins never get the system-wide backup permissions.
         $admin->syncPermissions(array_values(array_filter($permissions, fn ($p) => ! str_starts_with($p, 'backup.'))));
         $viewer->syncPermissions(array_values(array_filter($permissions, fn ($p) => str_ends_with($p, '.view') && ! str_starts_with($p, 'backup.'))));
+
+        $practitioner->syncPermissions(['vat.view', 'vat.verify', 'reports.view']);
 
         app(PermissionRegistrar::class)->forgetCachedPermissions();
     }

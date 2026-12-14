@@ -50,7 +50,7 @@ others/    everything else, grouped:
 
 Legend: ✅ done & tested · 🔜 next · ⬜ planned
 
-### All phases complete (218 backend + 14 frontend tests green)
+### All phases complete (222 backend + 17 frontend tests green)
 - ✅ **Phase 1 — Project skeleton**: Laravel + React/Vite/Tailwind, CI (GitHub Actions), `/api/health`, OpenAPI scaffold, JSON-only API middleware.
 - ✅ **Phase 2 — Organization + Security + multi-tenant isolation**: companies, factories, warehouses, storage locations; users with **NID encrypted at rest + blind index**; Sanctum login; per-company RBAC; audit log; tenant isolation enforced (cross-tenant → 404/403).
 - ✅ **Phase 3 — CompanyConfig (business-type engine + module gate)**: Setup via business types (manufacturing/service/trading + hybrids) & industry templates; **backend module gate** (not just menu hiding).
@@ -82,7 +82,10 @@ Legend: ✅ done & tested · 🔜 next · ⬜ planned
 - ✅ **Accounting fixes**: reversal re-locks the entry and keeps party tags; posting outside every period is refused; system documents cannot be reversed from manual journal; half-up rounding; no stock value residue on full issue; deliveries and returns capped by invoiced/delivered quantity and checked against the customer; returns re-enter stock at delivered cost.
 - ✅ **Products**: LIFO removed; costing method cannot change and product cannot be deleted once stock moved. CSV import handles quoted fields and BOM.
 - ✅ **Frontend**: routes lazy-loaded (largest chunk ≈ 413 KB instead of one 1 MB bundle), oxlint clean, 14 Vitest tests.
-- Tests: **218 backend (Pest) + 14 frontend (Vitest)** green.
+- ✅ **Auth cookie**: the SPA token lives in an httpOnly, SameSite=Strict cookie (honoured only on XHR requests), never in localStorage; API clients get a token in the body with `issue_token=true`. If the SPA is ever served from a different origin than the API, CORS must allow credentials.
+- ✅ **Full Mushak 9.1 return form** (`/print/mushak-9-1`, `GET /api/vat/return-form`): parts, note numbers, titles and order come from the company's note master; each note shows value, SD and VAT; unmapped lines and unverified notes keep it as DRAFT with the reasons listed; net VAT/SD per the ledger.
+- ✅ **Practitioner verification**: new `vat.verify` permission and `vat-practitioner` role; notes start unverified, need a legal reference, and are verified by a different user; a mapping can be approved only by a verifier and only to a verified note; editing a note sends it back for review; `GET /api/vat/verification-queue` lists pending work. The verification itself must still be done by a qualified VAT practitioner.
+- Tests: **222 backend (Pest) + 17 frontend (Vitest)** green.
 
 ### Frontend (PLASTEX UI)
 - ✅ Login + auth guard + company switcher; navy sidebar with 18 modules + submenus + bottom items; topbar.
@@ -103,7 +106,7 @@ Procure-to-pay and inventory are functional end-to-end with full accounting:
 companies & users, business-type/module configuration, chart of accounts & periods,
 products, suppliers, local & import purchases, goods receipt, invoicing, payments, and
 stock operations — every stock movement reconciles to the Inventory GL account and the
-trial balance always balances. 218 automated backend tests cover these paths.
+trial balance always balances. 222 automated backend tests cover these paths.
 
 ---
 

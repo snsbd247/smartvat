@@ -54,7 +54,7 @@ class VatController extends Controller
     {
         $this->authorize('vat-view');
 
-        return response()->json(VatReturnNote::orderBy('code')->get());
+        return response()->json(VatReturnNote::orderBy('sort_order')->orderBy('code')->get());
     }
 
     public function mappings(): JsonResponse
@@ -105,12 +105,57 @@ class VatController extends Controller
             'code' => ['required', 'string', 'max:24', Rule::unique('vat_return_notes', 'code')->where('company_id', $this->cid())],
             'title' => ['required', 'string', 'max:255'],
             'subform' => ['nullable', 'string', 'max:255'],
+            'form_part' => ['nullable', 'string', 'max:120'],
+            'sort_order' => ['sometimes', 'integer', 'min:0'],
             'effective_from' => ['sometimes', 'date'],
             'legal_ref' => ['nullable', 'string', 'max:255'],
-            'verification_status' => ['sometimes', Rule::in(['requires_review', 'verified'])],
+            // A new note always starts unverified: a practitioner verifies it separately.
+            'verification_status' => ['sometimes', Rule::in(['requires_review'])],
         ]);
 
-        return response()->json(VatReturnNote::create($data + ['company_id' => $this->cid()]), 201);
+        return response()->json(VatReturnNote::create($data + [
+            'company_id' => $this->cid(),
+            'verification_status' => 'requires_review',
+            'created_by' => auth()->id(),
+        ]), 201);
+    }
+
+    /** Edit a note's text or form layout; any change drops it back to "requires review". */
+    public function updateNote(Request $request, VatReturnNote $note): JsonResponse
+    {
+        $this->authorize('vat-manage');
+        $data = $request->validate([
+            'title' => ['sometimes', 'string', 'max:255'],
+            'subform' => ['nullable', 'string', 'max:255'],
+            'form_part' => ['nullable', 'string', 'max:120'],
+            'sort_order' => ['sometimes', 'integer', 'min:0'],
+            'effective_from' => ['sometimes', 'nullable', 'date'],
+            'legal_ref' => ['nullable', 'string', 'max:255'],
+        ]);
+        $note->fill($data);
+        if ($note->isDirty(['title', 'subform', 'effective_from', 'legal_ref'])) {
+            $note->fill(['verification_status' => 'requires_review', 'verified_by' => null, 'verified_at' => null]);
+        }
+        $note->save();
+
+        return response()->json($note);
+    }
+
+    /**
+     * Practitioner verification of a note number against the official form. Needs
+     * the vat.verify permission, a legal reference, and a different person from
+     * the one who entered it.
+     */
+    public function verifyNote(VatReturnNote $note): JsonResponse
+    {
+        $this->authorize('vat-verify');
+        if (blank($note->legal_ref)) {
+            return response()->json(['message' => 'Add the legal reference (form / rule / SRO) before verifying this note.'], 422);
+        }
+        \App\Shared\Security\MakerChecker::assertDifferentApprover($note->created_by);
+        $note->update(['verification_status' => 'verified', 'verified_by' => auth()->id(), 'verified_at' => now()]);
+
+        return response()->json($note);
     }
 
     public function storeMapping(Request $request): JsonResponse
@@ -136,15 +181,22 @@ class VatController extends Controller
         ]), 201);
     }
 
-    public function approveMapping(VatNoteMapping $mapping): JsonResponse
+    public function approveMapping(Request $request, VatNoteMapping $mapping): JsonResponse
     {
-        $this->authorize('vat-manage');
-        \App\Shared\Security\MakerChecker::assertDifferentApprover($mapping->created_by);
         // Approval = a practitioner verified this rule for production use.
+        $this->authorize('vat-verify');
+        $data = $request->validate(['verification_ref' => ['nullable', 'string', 'max:255']]);
+        \App\Shared\Security\MakerChecker::assertDifferentApprover($mapping->created_by);
+        $note = VatReturnNote::find($mapping->vat_return_note_id);
+        if ($note === null || $note->verification_status !== 'verified') {
+            return response()->json(['message' => 'Verify the Note Number itself before approving a mapping to it.'], 422);
+        }
         $mapping->update([
             'approval_status' => 'approved',
             'verification_status' => 'verified',
             'verified_by' => auth()->id(),
+            'verified_at' => now(),
+            'verification_ref' => $data['verification_ref'] ?? null,
         ]);
 
         return response()->json($mapping);
@@ -188,6 +240,26 @@ class VatController extends Controller
         ]);
 
         return response()->json($this->reports->returnSummary($data['from'], $data['to']));
+    }
+
+    /** The full Mushak 9.1 return form for a tax period (layout from the note master). */
+    public function returnForm(Request $request): JsonResponse
+    {
+        $this->authorize('vat-view');
+        $data = $request->validate([
+            'from' => ['required', 'date'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
+        ]);
+
+        return response()->json($this->reports->returnForm($data['from'], $data['to']));
+    }
+
+    /** What still needs a practitioner: unverified notes and mappings awaiting approval. */
+    public function verificationQueue(): JsonResponse
+    {
+        $this->authorize('vat-view');
+
+        return response()->json($this->reports->verificationQueue());
     }
 
     public function unmapped(): JsonResponse

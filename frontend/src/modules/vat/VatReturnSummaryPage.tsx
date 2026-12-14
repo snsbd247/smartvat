@@ -48,6 +48,13 @@ export function VatReturnSummaryPage() {
             <input className={inputClass} type="date" value={range.to} onChange={(e) => setRange((r) => ({ ...r, to: e.target.value }))} />
           </Field>
           <Button variant="ghost" onClick={() => window.print()}>Print</Button>
+          <Link
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white"
+            to={`/print/mushak-9-1?from=${range.from}&to=${range.to}`}
+            target="_blank"
+          >
+            Full Mushak 9.1 form
+          </Link>
         </div>
       </div>
 
