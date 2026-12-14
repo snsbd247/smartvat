@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureModuleEnabled;
 use App\Http\Middleware\ForceJsonResponse;
 use App\Http\Middleware\ResolveCompany;
 use App\Http\Middleware\SecurityHeaders;
+use App\Http\Middleware\TokenFromCookie;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -22,6 +23,7 @@ return Application::configure(basePath: dirname(__DIR__))
         // All API routes always negotiate JSON (clean 401/403 instead of redirects).
         $middleware->api(prepend: [
             ForceJsonResponse::class,
+            TokenFromCookie::class,
         ]);
 
         // Aliases: tenant resolver + module gate, applied after auth on scoped routes.

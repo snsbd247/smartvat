@@ -19,7 +19,9 @@ it('logs in with email and returns a token and companies', function () {
     ]);
 
     $response->assertOk()
-        ->assertJsonStructure(['token', 'user' => ['id', 'email'], 'companies'])
+        ->assertJsonStructure(['user' => ['id', 'email'], 'companies'])
+        ->assertJsonMissingPath('token')
+        ->assertCookie('erp_token', null, false)
         ->assertJsonPath('companies.0.code', 'ACME');
 });
 
@@ -83,4 +85,39 @@ it('creates a user with an 8+ character password and links an existing user to a
     expect($rina->canAccessCompany($a->id))->toBeTrue();
     expect($rina->canAccessCompany($b->id))->toBeTrue();
     expect(\Illuminate\Support\Facades\Hash::check('longenough', $rina->password))->toBeTrue();
+});
+
+it('keeps the SPA token in an httpOnly cookie and honours it only from XHR', function () {
+    $company = makeCompany('ACME');
+    $user = User::factory()->create(['email' => 'c@example.test', 'password' => Hash::make('secret123'), 'status' => 'active']);
+    $company->users()->attach($user->id, ['is_default' => true]);
+
+    $res = $this->postJson('/api/auth/login', ['login' => 'c@example.test', 'password' => 'secret123'])->assertOk();
+    $cookie = collect($res->headers->getCookies())->firstWhere(fn ($c) => $c->getName() === 'erp_token');
+    expect($cookie)->not->toBeNull()
+        ->and($cookie->isHttpOnly())->toBeTrue()
+        ->and($cookie->getSameSite())->toBe('strict');
+    $token = $cookie->getValue();
+
+    // Without the XHR header (e.g. a cross-site form) the cookie is ignored.
+    $this->withCredentials()->withUnencryptedCookie('erp_token', $token)->getJson('/api/auth/me')->assertUnauthorized();
+    $this->app['auth']->forgetGuards();
+
+    $this->withCredentials()->withUnencryptedCookie('erp_token', $token)
+        ->getJson('/api/auth/me', ['X-Requested-With' => 'XMLHttpRequest'])
+        ->assertOk()->assertJsonPath('email', 'c@example.test');
+    $this->app['auth']->forgetGuards();
+
+    // Logout revokes the token and clears the cookie.
+    $this->withCredentials()->withUnencryptedCookie('erp_token', $token)
+        ->postJson('/api/auth/logout', [], ['X-Requested-With' => 'XMLHttpRequest'])
+        ->assertOk()->assertCookieExpired('erp_token');
+    expect($user->tokens()->count())->toBe(0);
+});
+
+it('returns the token in the body when an API client asks for it', function () {
+    $user = User::factory()->create(['email' => 'api@example.test', 'password' => Hash::make('secret123'), 'status' => 'active']);
+
+    $this->postJson('/api/auth/login', ['login' => 'api@example.test', 'password' => 'secret123', 'issue_token' => true])
+        ->assertOk()->assertJsonStructure(['token']);
 });

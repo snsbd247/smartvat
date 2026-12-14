@@ -52,7 +52,7 @@ it('challenges login when 2FA is enabled and accepts a valid code', function () 
     // Correct code -> token issued.
     $code = Totp::at($this->user->fresh()->two_factor_secret, (int) floor(time() / 30));
     $this->postJson('/api/auth/login', ['login' => 'mfa@irlbd.com', 'password' => 'secret123', 'code' => $code])
-        ->assertOk()->assertJsonStructure(['token']);
+        ->assertOk()->assertCookie('erp_token', null, false);
 });
 
 it('disables two-factor with the correct password', function () {

@@ -4,21 +4,21 @@ import {
   type Company,
   login as apiLogin,
   logout as apiLogout,
-  tokenStore,
+  sessionStore,
 } from '../lib/api'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [token, setToken] = useState<string | null>(() => tokenStore.get())
+  const [signedIn, setSignedIn] = useState<boolean>(() => sessionStore.isSignedIn())
   const [user, setUser] = useState<AuthUser | null>(null)
   const [companies, setCompanies] = useState<Company[]>([])
   const [companyId, setCompanyId] = useState<number | null>(() => {
-    const c = tokenStore.getCompany()
+    const c = sessionStore.getCompany()
     return c ? Number(c) : null
   })
 
   const value = useMemo<AuthState>(
     () => ({
-      isAuthenticated: !!token,
+      isAuthenticated: signedIn,
       user,
       companies,
       companyId,
@@ -28,8 +28,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return { twoFactorRequired: true }
         }
         const def = res.companies.find((c) => c.is_default) ?? res.companies[0]
-        tokenStore.set(res.token, def?.id)
-        setToken(res.token)
+        sessionStore.markSignedIn(def?.id)
+        setSignedIn(true)
         setUser(res.user)
         setCompanies(res.companies)
         setCompanyId(def?.id ?? null)
@@ -37,20 +37,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
       logout: async () => {
         await apiLogout()
-        tokenStore.clear()
-        setToken(null)
+        sessionStore.clear()
+        setSignedIn(false)
         setUser(null)
         setCompanies([])
         setCompanyId(null)
       },
       setCompany: (id: number) => {
-        tokenStore.setCompany(id)
+        sessionStore.setCompany(id)
         setCompanyId(id)
         // Reload so every query re-fetches under the new company context.
         window.location.reload()
       },
     }),
-    [token, user, companies, companyId],
+    [signedIn, user, companies, companyId],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

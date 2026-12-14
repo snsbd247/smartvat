@@ -18,6 +18,7 @@ class LoginRequest extends FormRequest
             'login' => ['required', 'string', 'max:255'],
             'password' => ['required', 'string'],
             'device_name' => ['sometimes', 'string', 'max:255'],
+            'issue_token' => ['sometimes', 'boolean'],
         ];
     }
 }

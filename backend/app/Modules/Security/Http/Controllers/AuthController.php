@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Modules\Security\Http\Requests\LoginRequest;
 use App\Shared\Audit\AuditLogger;
 use App\Shared\Mail\MailConfigurator;
+use App\Shared\Security\AuthCookie;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -57,8 +58,11 @@ class AuthController extends Controller
 
         AuditLogger::log('login', $user, companyId: $user->companies()->value('companies.id'));
 
-        return response()->json([
-            'token' => $token,
+        // The browser SPA gets the token only as an httpOnly cookie; API clients
+        // that ask for it (issue_token=true) also receive it in the body.
+        $body = $request->boolean('issue_token') ? ['token' => $token] : [];
+
+        return response()->json($body + [
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
@@ -73,7 +77,7 @@ class AuthController extends Controller
                     'name' => $c->name,
                     'is_default' => (bool) $c->pivot->is_default,
                 ]),
-        ]);
+        ])->withCookie(AuthCookie::make($request, $token));
     }
 
     /**
@@ -229,8 +233,12 @@ class AuthController extends Controller
      */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()->delete();
+        $token = $request->user()->currentAccessToken();
+        if ($token && method_exists($token, 'delete')) {
+            $token->delete();
+        }
 
-        return response()->json(['message' => 'Logged out.']);
+        return response()->json(['message' => 'Logged out.'])
+            ->withCookie(AuthCookie::forget($request));
     }
 }

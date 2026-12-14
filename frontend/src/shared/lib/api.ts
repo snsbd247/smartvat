@@ -3,18 +3,21 @@ import axios from 'axios'
 // Default to the API under the app's base path (e.g. "/irlvat/api").
 const defaultBaseUrl = `${import.meta.env.BASE_URL.replace(/\/+$/, '')}/api`
 
-export const TOKEN_KEY = 'erp_token'
+// The auth token lives only in an httpOnly cookie set by the server, so page
+// scripts can never read it. localStorage keeps just a non-secret "signed in"
+// hint (to skip the login screen on reload) and the active company id.
+export const SESSION_KEY = 'erp_signed_in'
 export const COMPANY_KEY = 'erp_company'
 
 export const api = axios.create({
   baseURL: import.meta.env.VITE_API_BASE_URL ?? defaultBaseUrl,
-  headers: { Accept: 'application/json' },
+  // The server honours the auth cookie only with this header (CSRF guard).
+  headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+  withCredentials: true,
 })
 
 api.interceptors.request.use((config) => {
   try {
-    const token = localStorage.getItem(TOKEN_KEY)
-    if (token) config.headers.Authorization = `Bearer ${token}`
     const company = localStorage.getItem(COMPANY_KEY)
     if (company) config.headers['X-Company-Id'] = company
   } catch {
@@ -23,19 +26,14 @@ api.interceptors.request.use((config) => {
   return config
 })
 
-// On an expired/invalid token, drop it and bounce to the login screen.
+// On an expired/invalid session, drop the hint and bounce to the login screen.
 api.interceptors.response.use(
   (res) => res,
   (error) => {
     const status = error?.response?.status
     const isLoginCall = String(error?.config?.url ?? '').includes('/auth/login')
     if (status === 401 && !isLoginCall) {
-      try {
-        localStorage.removeItem(TOKEN_KEY)
-        localStorage.removeItem(COMPANY_KEY)
-      } catch {
-        /* ignore */
-      }
+      sessionStore.clear()
       const base = import.meta.env.BASE_URL.replace(/\/+$/, '')
       if (!window.location.pathname.endsWith('/login')) {
         window.location.assign(`${base}/login`)
@@ -53,7 +51,6 @@ export interface Company {
   is_default?: boolean
 }
 export interface LoginResponse {
-  token: string
   user: { id: number; name: string; email: string; username: string | null }
   companies: Company[]
 }
@@ -85,7 +82,7 @@ export async function logout(): Promise<void> {
   try {
     await api.post('/auth/logout')
   } catch {
-    /* ignore — token is cleared locally regardless */
+    /* ignore — the session hint is cleared locally regardless */
   }
 }
 
@@ -144,18 +141,18 @@ export async function fetchDashboard(): Promise<DashboardData> {
   return data
 }
 
-// token helpers
-export const tokenStore = {
-  get: () => {
+// session helpers (no secrets: the token itself is in an httpOnly cookie)
+export const sessionStore = {
+  isSignedIn: () => {
     try {
-      return localStorage.getItem(TOKEN_KEY)
+      return localStorage.getItem(SESSION_KEY) === '1'
     } catch {
-      return null
+      return false
     }
   },
-  set: (token: string, companyId?: number) => {
+  markSignedIn: (companyId?: number) => {
     try {
-      localStorage.setItem(TOKEN_KEY, token)
+      localStorage.setItem(SESSION_KEY, '1')
       if (companyId != null) localStorage.setItem(COMPANY_KEY, String(companyId))
     } catch {
       /* ignore */
@@ -177,8 +174,9 @@ export const tokenStore = {
   },
   clear: () => {
     try {
-      localStorage.removeItem(TOKEN_KEY)
+      localStorage.removeItem(SESSION_KEY)
       localStorage.removeItem(COMPANY_KEY)
+      localStorage.removeItem('erp_token') // left by older versions
     } catch {
       /* ignore */
     }
