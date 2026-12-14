@@ -105,6 +105,8 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('sales-orders', [SalesController::class, 'storeOrder'])->name('so.store');
         Route::post('sales-orders/{salesOrder}/confirm', [SalesController::class, 'confirmOrder'])->name('so.confirm');
         Route::post('sales-orders/{salesOrder}/invoice', [SalesController::class, 'invoiceOrder'])->name('so.invoice');
+        Route::get('sales-invoices', [SalesController::class, 'invoices'])->name('si.index');
+        Route::get('sales-invoices/{salesInvoice}', [SalesController::class, 'showInvoice'])->name('si.show');
         Route::post('sales-invoices', [SalesController::class, 'invoice'])->name('si.store');
         Route::post('delivery-challans', [SalesController::class, 'deliver'])->name('dc.store');
         Route::post('customer-receipts', [SalesController::class, 'receipt'])->name('customer.receipt');
@@ -190,6 +192,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('vat/mappings/{mapping}/approve', [VatController::class, 'approveMapping'])->name('vat.mapping.approve');
         Route::post('vat/classify', [VatController::class, 'classify'])->name('vat.classify');
         Route::get('vat/note-summary', [VatController::class, 'noteSummary'])->name('vat.notesummary');
+        Route::get('vat/return-summary', [VatController::class, 'returnSummary'])->name('vat.return.summary');
         Route::get('vat/unmapped', [VatController::class, 'unmapped'])->name('vat.unmapped');
         Route::get('vat/register', [VatController::class, 'register'])->name('vat.register');
 

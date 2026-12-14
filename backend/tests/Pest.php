@@ -144,6 +144,10 @@ function mapInventoryAccounts(Company $company): void
         'opening_balance_equity' => ['3200', 'equity'],
         'asset_maintenance' => ['5210', 'expense'],
         'revaluation_loss' => ['5310', 'expense'],
+        'output_vat' => ['2100', 'liability'],
+        'sd_payable' => ['2110', 'liability'],
+        'input_vat' => ['1250', 'asset'],
+        'vat_non_rebatable' => ['5450', 'expense'],
     ];
 
     foreach ($defs as $key => [$code, $type]) {

@@ -13,13 +13,15 @@ class SalesInvoice extends Model
 
     protected $fillable = [
         'company_id', 'inv_no', 'customer_id', 'sales_order_id', 'kind', 'currency',
-        'exchange_rate', 'date', 'subtotal_fc', 'subtotal', 'total', 'narration',
+        'exchange_rate', 'date', 'subtotal_fc', 'subtotal', 'sd_total', 'vat_total', 'total', 'narration',
         'status', 'created_by',
     ];
 
     protected $casts = [
         'date' => 'date',
         'exchange_rate' => 'decimal:8',
+        'sd_total' => 'decimal:4',
+        'vat_total' => 'decimal:4',
         'subtotal_fc' => 'decimal:4',
         'subtotal' => 'decimal:4',
         'total' => 'decimal:4',

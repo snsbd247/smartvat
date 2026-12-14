@@ -104,15 +104,16 @@ class PostingService
      */
     public function reverse(JournalEntry $entry, string $reason, string|\DateTimeInterface|null $date = null): JournalEntry
     {
-        if ($entry->status !== 'posted') {
-            throw new InvalidArgumentException('Only posted entries can be reversed.');
-        }
-
         $companyId = $this->current->idOrFail();
         $date = Carbon::parse($date ?? now());
         $period = $this->resolvePeriod($date);
 
         return DB::transaction(function () use ($entry, $reason, $companyId, $date, $period) {
+            // Re-read under a row lock so two concurrent reversals cannot both pass.
+            $entry = JournalEntry::whereKey($entry->id)->lockForUpdate()->firstOrFail();
+            if ($entry->status !== 'posted') {
+                throw new InvalidArgumentException('Only posted entries can be reversed.');
+            }
             $reversal = JournalEntry::create([
                 'company_id' => $companyId,
                 'entry_no' => $this->numbers->next('journal_entry', 'JV-'),
@@ -134,6 +135,9 @@ class PostingService
                     'company_id' => $companyId,
                     'account_id' => $line->account_id,
                     'cost_center_id' => $line->cost_center_id,
+                    // Keep the supplier/customer dimension so party ledgers net out too.
+                    'party_type' => $line->party_type,
+                    'party_id' => $line->party_id,
                     'debit' => $line->credit,
                     'credit' => $line->debit,
                     'currency' => $line->currency,
@@ -223,6 +227,13 @@ class PostingService
 
         if ($period !== null && ! $period->isOpen()) {
             throw new PeriodClosedException($date->toDateString());
+        }
+
+        // Once the company has defined its periods, a date outside all of them is
+        // rejected (no silent back-dating before go-live or into undefined years).
+        // A company that has not set up any period yet can still post.
+        if ($period === null && AccountingPeriod::query()->exists()) {
+            throw new PeriodClosedException($date->toDateString(), 'No accounting period covers '.$date->toDateString().'; open a period for that date first.');
         }
 
         return $period;

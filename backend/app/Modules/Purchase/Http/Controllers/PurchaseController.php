@@ -86,6 +86,10 @@ class PurchaseController extends Controller
             'lines.*.qty' => ['sometimes', 'numeric'],
             'lines.*.unit_price' => ['sometimes', 'numeric'],
             'lines.*.line_total' => ['required', 'numeric', 'min:0'],
+            'lines.*.vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'lines.*.vat_rate_code' => ['nullable', 'string', 'max:24'],
+            'lines.*.vat_rebatable' => ['sometimes', 'boolean'],
+            'lines.*.tax_treatment' => ['nullable', 'string', 'max:32'],
         ]);
 
         return response()->json($this->purchase->postInvoice($data), 201);
@@ -120,6 +124,8 @@ class PurchaseController extends Controller
             'lines.*.product_id' => ['required', Rule::exists('products', 'id')->where('company_id', $companyId)],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
             'lines.*.batch_id' => ['sometimes', 'integer', 'min:0'],
+            // VAT% charged on the original purchase: the debit note reverses that input VAT.
+            'lines.*.vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
         ]);
 
         return response()->json($this->purchase->returnGoods($data), 201);

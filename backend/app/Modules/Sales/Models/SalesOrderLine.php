@@ -11,6 +11,7 @@ class SalesOrderLine extends Model
 
     protected $fillable = [
         'company_id', 'sales_order_id', 'product_id', 'description', 'qty', 'unit_price', 'line_total',
+        'sd_rate', 'vat_rate',
     ];
 
     protected $casts = ['qty' => 'decimal:4', 'unit_price' => 'decimal:4', 'line_total' => 'decimal:4'];

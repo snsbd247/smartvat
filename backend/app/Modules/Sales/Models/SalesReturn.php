@@ -12,10 +12,10 @@ class SalesReturn extends Model
 
     protected $fillable = [
         'company_id', 'return_no', 'customer_id', 'sales_invoice_id', 'warehouse_id',
-        'date', 'amount', 'cogs_value', 'reference', 'status', 'created_by',
+        'date', 'amount', 'sd_amount', 'vat_amount', 'cogs_value', 'reference', 'status', 'created_by',
     ];
 
-    protected $casts = ['date' => 'date', 'amount' => 'decimal:4', 'cogs_value' => 'decimal:4'];
+    protected $casts = ['date' => 'date', 'amount' => 'decimal:4', 'sd_amount' => 'decimal:4', 'vat_amount' => 'decimal:4', 'cogs_value' => 'decimal:4'];
 
     public function lines(): HasMany
     {

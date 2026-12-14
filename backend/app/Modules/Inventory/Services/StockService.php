@@ -137,6 +137,11 @@ class StockService
                 $avg = Num::cmp($curQty, 0) > 0 ? Num::div($curValue, $curQty) : Num::zero();
                 $outValue = Num::mul($outQty, $avg);
             }
+            // Issuing the whole balance takes its whole value: no rounding residue
+            // may stay behind on a zero quantity (it would break Inventory = GL).
+            if (Num::eq($outQty, $curQty) && Num::cmp($curQty, 0) > 0) {
+                $outValue = $curValue;
+            }
 
             $newQty = Num::sub($curQty, $outQty);
             $newValue = Num::sub($curValue, $outValue);

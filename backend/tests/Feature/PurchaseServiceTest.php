@@ -115,3 +115,37 @@ it('supplier payment reduces outstanding', function () {
     expect((float) app(LedgerService::class)->accountBalance($this->cash))->toBe(-400.0); // cash paid out
     expect(tbBalanced())->toBeTrue();
 });
+
+it('splits rebatable input VAT and non-rebatable VAT on a purchase invoice, and reverses input VAT on a debit note', function () {
+    $grn = $this->svc->receiveGoods([
+        'supplier_id' => $this->supplier->id,
+        'warehouse_id' => $this->wh->id,
+        'lines' => [['product_id' => $this->product->id, 'qty' => 100, 'unit_cost' => 10]],
+    ]);
+    $pi = $this->svc->postInvoice([
+        'supplier_id' => $this->supplier->id,
+        'type' => 'material',
+        'goods_receipt_note_id' => $grn->id,
+        'lines' => [
+            ['product_id' => $this->product->id, 'qty' => 60, 'unit_price' => 10, 'line_total' => 600, 'vat_rate' => 15],
+            ['product_id' => $this->product->id, 'qty' => 40, 'unit_price' => 10, 'line_total' => 400, 'vat_rate' => 15, 'vat_rebatable' => false],
+        ],
+    ]);
+
+    $bal = fn ($code) => (float) app(LedgerService::class)->accountBalance(Account::where('code', $code)->first());
+    expect((float) $pi->vat_total)->toBe(150.0);
+    expect((float) $pi->total)->toBe(1150.0);
+    expect($bal('1250'))->toBe(90.0);   // input VAT recoverable
+    expect($bal('5450'))->toBe(60.0);   // non-rebatable VAT expense
+    expect($bal('2050'))->toBe(0.0);
+    expect((float) $this->ledger->outstanding($this->supplier->id))->toBe(1150.0);
+    expect(\App\Modules\Vat\Models\VatClassification::where('source_type', 'purchase_invoice')->count())->toBe(2);
+
+    $this->svc->returnGoods([
+        'supplier_id' => $this->supplier->id, 'warehouse_id' => $this->wh->id,
+        'lines' => [['product_id' => $this->product->id, 'qty' => 10, 'vat_rate' => 15]],
+    ]);
+    expect($bal('1250'))->toBe(75.0);   // 100 returned x 15% given back
+    expect((float) $this->ledger->outstanding($this->supplier->id))->toBe(1150.0 - 115.0);
+    expect(tbBalanced())->toBeTrue();
+});

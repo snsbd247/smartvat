@@ -10,6 +10,7 @@ use App\Modules\Purchase\Models\PurchaseInvoice;
 use App\Modules\Purchase\Models\PurchaseOrder;
 use App\Modules\Purchase\Models\PurchaseReturn;
 use App\Modules\Purchase\Models\SupplierPayment;
+use App\Modules\Vat\Services\InvoiceTax;
 use App\Shared\Numbering\NumberGenerator;
 use App\Shared\Support\Num;
 use App\Shared\Tenancy\CurrentCompany;
@@ -33,6 +34,7 @@ class PurchaseService
         private PostingService $posting,
         private AccountResolver $accounts,
         private NumberGenerator $numbers,
+        private InvoiceTax $tax,
     ) {}
 
     public function createOrder(array $data): PurchaseOrder
@@ -161,7 +163,9 @@ class PurchaseService
 
     /**
      * Purchase invoice. Material clears GRN-clearing into AP; service debits expense.
-     * Credits Accounts Payable with the supplier as the party.
+     * Lines may carry VAT% (or a VAT rate code): rebatable VAT is input VAT
+     * (Dr Input VAT Recoverable), non-rebatable VAT is a cost (Dr Non-rebatable VAT).
+     * Credits Accounts Payable with value + VAT, the supplier as the party.
      */
     public function postInvoice(array $data): PurchaseInvoice
     {
@@ -174,9 +178,25 @@ class PurchaseService
             }
 
             $subtotal = Num::zero();
+            $vatTotal = Num::zero();
+            $inputVat = Num::zero();
+            $nonRebatable = Num::zero();
+            $computed = [];
             foreach ($lines as $l) {
+                $this->tax->assertLineTotal($l);
+                [$vatRate, $rateCode] = $this->tax->vatRate($l);
+                $vat = $this->tax->compute((string) $l['line_total'], '0', $vatRate)['vat'];
+                $rebatable = (bool) ($l['vat_rebatable'] ?? true);
+                $computed[] = $l + ['_vat_rate' => $vatRate, '_rate_code' => $rateCode, '_vat' => $vat, '_rebatable' => $rebatable];
                 $subtotal = Num::add($subtotal, (string) $l['line_total']);
+                $vatTotal = Num::add($vatTotal, $vat);
+                if ($rebatable) {
+                    $inputVat = Num::add($inputVat, $vat);
+                } else {
+                    $nonRebatable = Num::add($nonRebatable, $vat);
+                }
             }
+            $total = Num::add($subtotal, $vatTotal);
 
             $pi = PurchaseInvoice::create([
                 'company_id' => $companyId,
@@ -188,14 +208,15 @@ class PurchaseService
                 'date' => Carbon::parse($data['date'] ?? now())->toDateString(),
                 'supplier_invoice_no' => $data['supplier_invoice_no'] ?? null,
                 'subtotal' => $subtotal,
-                'total' => $subtotal,
+                'vat_total' => $vatTotal,
+                'total' => $total,
                 'narration' => $data['narration'] ?? null,
                 'status' => 'posted',
                 'created_by' => auth()->id(),
             ]);
 
-            foreach ($lines as $l) {
-                $pi->lines()->create([
+            foreach ($computed as $l) {
+                $line = $pi->lines()->create([
                     'company_id' => $companyId,
                     'product_id' => $l['product_id'] ?? null,
                     'account_id' => $l['account_id'] ?? null,
@@ -203,7 +224,18 @@ class PurchaseService
                     'qty' => $l['qty'] ?? 1,
                     'unit_price' => $l['unit_price'] ?? $l['line_total'],
                     'line_total' => $l['line_total'],
+                    'vat_rate_code' => $l['_rate_code'],
+                    'vat_rate' => $l['_vat_rate'],
+                    'vat_amount' => $l['_vat'],
+                    'vat_rebatable' => $l['_rebatable'],
                 ]);
+
+                $this->tax->classify(
+                    $type === PurchaseInvoice::TYPE_SERVICE ? 'service_purchase' : 'local_purchase',
+                    $this->tax->treatment($l['tax_treatment'] ?? null, false, $l['_vat_rate']),
+                    $l['_rate_code'], $pi->date->toDateString(), (string) $l['line_total'],
+                    $l['_rebatable'] ? $l['_vat'] : '0', 'purchase_invoice', $pi->id, (string) $line->id,
+                );
             }
 
             // Debit side.
@@ -220,11 +252,16 @@ class PurchaseService
                     $debitLines[] = ['account_id' => $l['account_id'], 'debit' => $l['line_total']];
                 }
             }
+            if (! Num::isZero($inputVat)) {
+                $debitLines[] = ['account_id' => $this->accounts->id('input_vat'), 'debit' => $inputVat];
+            }
+            if (! Num::isZero($nonRebatable)) {
+                $debitLines[] = ['account_id' => $this->accounts->id('vat_non_rebatable'), 'debit' => $nonRebatable];
+            }
 
-            // VAT hook: input VAT splitting is added in the VAT phase.
             $glLines = array_merge($debitLines, [[
                 'account_id' => $this->accounts->id('accounts_payable'),
-                'credit' => $subtotal,
+                'credit' => $total,
                 'party_type' => 'supplier',
                 'party_id' => $pi->supplier_id,
             ]]);
@@ -277,9 +314,13 @@ class PurchaseService
             $movements = $this->stock->apply($stockLines);
 
             $total = Num::zero();
+            $vatTotal = Num::zero();
             foreach ($movements as $i => $m) {
                 $value = Num::sub(0, (string) $m->value); // value negative on out
                 $total = Num::add($total, $value);
+                $vatRate = $this->tax->vatRate(['vat_rate' => $data['lines'][$i]['vat_rate'] ?? 0])[0];
+                $vat = $this->tax->compute($value, '0', $vatRate)['vat'];
+                $vatTotal = Num::add($vatTotal, $vat);
                 $return->lines()->create([
                     'company_id' => $companyId,
                     'product_id' => $data['lines'][$i]['product_id'],
@@ -287,9 +328,11 @@ class PurchaseService
                     'qty' => $data['lines'][$i]['qty'],
                     'unit_cost' => $m->unit_cost,
                     'line_value' => $value,
+                    'vat_rate' => $vatRate,
+                    'vat_amount' => $vat,
                 ]);
             }
-            $return->update(['amount' => $total]);
+            $return->update(['amount' => $total, 'vat_amount' => $vatTotal]);
 
             if (! Num::isZero($total)) {
                 $this->posting->post([
@@ -298,15 +341,17 @@ class PurchaseService
                     'source_type' => 'purchase_return',
                     'source_id' => $return->id,
                     'purpose' => 'primary',
-                    'lines' => [
+                    'lines' => array_values(array_filter([
                         [
                             'account_id' => $this->accounts->id('accounts_payable'),
-                            'debit' => $total,
+                            'debit' => Num::add($total, $vatTotal),
                             'party_type' => 'supplier',
                             'party_id' => $return->supplier_id,
                         ],
                         ['account_id' => $this->accounts->id('inventory'), 'credit' => $total],
-                    ],
+                        // Debit note: the input VAT taken on these goods is given back.
+                        Num::isZero($vatTotal) ? null : ['account_id' => $this->accounts->id('input_vat'), 'credit' => $vatTotal],
+                    ])),
                 ]);
             }
 

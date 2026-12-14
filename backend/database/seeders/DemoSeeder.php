@@ -184,6 +184,10 @@ class DemoSeeder extends Seeder
             'opening_balance_equity' => '3200',
             'asset_maintenance' => '5200',
             'revaluation_loss' => '5300',
+            'output_vat' => '2100',
+            'sd_payable' => '2110',
+            'input_vat' => '1250',
+            'vat_non_rebatable' => '5400',
         ];
 
         foreach ($map as $key => $code) {
@@ -203,12 +207,14 @@ class DemoSeeder extends Seeder
             ['1000', 'Cash in Hand', 'asset'],
             ['1010', 'Bank Account', 'asset'],
             ['1200', 'Accounts Receivable', 'asset'],
+            ['1250', 'Input VAT Recoverable', 'asset'],
             ['1300', 'Inventory', 'asset'],
             ['1350', 'Work in Progress', 'asset'],
             ['2000', 'Accounts Payable', 'liability'],
             ['2050', 'GRN Clearing', 'liability'],
             ['2060', 'Landed Cost Clearing', 'liability'],
-            ['2100', 'VAT Payable', 'liability'],
+            ['2100', 'VAT Payable (Output VAT)', 'liability'],
+            ['2110', 'Supplementary Duty Payable', 'liability'],
             ['2200', 'VDS Payable', 'liability'],
             ['3000', 'Share Capital', 'equity'],
             ['3100', 'Revaluation Reserve', 'equity'],
@@ -222,6 +228,7 @@ class DemoSeeder extends Seeder
             ['5100', 'Inventory Adjustment', 'expense'],
             ['5200', 'Asset Maintenance Expense', 'expense'],
             ['5300', 'Revaluation Loss', 'expense'],
+            ['5400', 'Non-rebatable VAT', 'expense'],
         ];
 
         foreach ($accounts as [$code, $cname, $type]) {

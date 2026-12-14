@@ -12,11 +12,15 @@ class PurchaseInvoiceLine extends Model
     protected $fillable = [
         'company_id', 'purchase_invoice_id', 'product_id', 'account_id',
         'description', 'qty', 'unit_price', 'line_total',
+        'vat_rate_code', 'vat_rate', 'vat_amount', 'vat_rebatable',
     ];
 
     protected $casts = [
         'qty' => 'decimal:4',
         'unit_price' => 'decimal:4',
         'line_total' => 'decimal:4',
+        'vat_rate' => 'decimal:4',
+        'vat_amount' => 'decimal:4',
+        'vat_rebatable' => 'boolean',
     ];
 }

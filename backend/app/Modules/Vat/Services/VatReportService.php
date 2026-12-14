@@ -4,6 +4,10 @@ namespace App\Modules\Vat\Services;
 
 use App\Modules\Vat\Models\VatClassification;
 use App\Modules\Vat\Models\VatReturnNote;
+use App\Modules\Purchase\Models\PurchaseInvoiceLine;
+use App\Modules\Purchase\Models\PurchaseReturn;
+use App\Modules\Sales\Models\SalesInvoiceLine;
+use App\Modules\Sales\Models\SalesReturn;
 use App\Shared\Support\Num;
 
 class VatReportService
@@ -41,6 +45,88 @@ class VatReportService
         }
 
         return $summary;
+    }
+
+    /**
+     * Mushak 9.1 summary for a period: output tax by treatment, credit notes, input
+     * tax, debit notes and the resulting net VAT / SD payable. Built from the posted
+     * documents (not from manual classifications), so it always ties to the GL.
+     */
+    public function returnSummary(string $from, string $to): array
+    {
+        $sales = SalesInvoiceLine::query()
+            ->join('sales_invoices', 'sales_invoices.id', '=', 'sales_invoice_lines.sales_invoice_id')
+            ->where('sales_invoices.status', 'posted')
+            ->whereDate('sales_invoices.date', '>=', $from)->whereDate('sales_invoices.date', '<=', $to)
+            ->get(['sales_invoice_lines.*', 'sales_invoices.exchange_rate as inv_rate', 'sales_invoices.kind as inv_kind']);
+
+        $byTreatment = [];
+        $outSd = Num::zero();
+        $outVat = Num::zero();
+        foreach ($sales as $l) {
+            $key = $l->tax_treatment ?: ($l->inv_kind === 'export' ? 'zero_rated' : 'standard');
+            $row = $byTreatment[$key] ?? ['treatment' => $key, 'value' => Num::zero(), 'sd' => Num::zero(), 'vat' => Num::zero(), 'lines' => 0];
+            $row['value'] = Num::add($row['value'], Num::mul((string) $l->line_total, (string) $l->inv_rate));
+            $row['sd'] = Num::add($row['sd'], (string) $l->sd_amount);
+            $row['vat'] = Num::add($row['vat'], (string) $l->vat_amount);
+            $row['lines']++;
+            $byTreatment[$key] = $row;
+            $outSd = Num::add($outSd, (string) $l->sd_amount);
+            $outVat = Num::add($outVat, (string) $l->vat_amount);
+        }
+
+        $creditNotes = SalesReturn::where('status', 'posted')->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get();
+        $cnValue = Num::zero();
+        $cnSd = Num::zero();
+        $cnVat = Num::zero();
+        foreach ($creditNotes as $r) {
+            $cnValue = Num::add($cnValue, (string) $r->amount);
+            $cnSd = Num::add($cnSd, (string) $r->sd_amount);
+            $cnVat = Num::add($cnVat, (string) $r->vat_amount);
+        }
+
+        $purchases = PurchaseInvoiceLine::query()
+            ->join('purchase_invoices', 'purchase_invoices.id', '=', 'purchase_invoice_lines.purchase_invoice_id')
+            ->where('purchase_invoices.status', 'posted')
+            ->whereDate('purchase_invoices.date', '>=', $from)->whereDate('purchase_invoices.date', '<=', $to)
+            ->get(['purchase_invoice_lines.*']);
+        $inValue = Num::zero();
+        $inVat = Num::zero();
+        $nonRebatable = Num::zero();
+        foreach ($purchases as $l) {
+            $inValue = Num::add($inValue, (string) $l->line_total);
+            if ($l->vat_rebatable) {
+                $inVat = Num::add($inVat, (string) $l->vat_amount);
+            } else {
+                $nonRebatable = Num::add($nonRebatable, (string) $l->vat_amount);
+            }
+        }
+
+        $debitNotes = PurchaseReturn::where('status', 'posted')->whereDate('date', '>=', $from)->whereDate('date', '<=', $to)->get();
+        $dnValue = Num::zero();
+        $dnVat = Num::zero();
+        foreach ($debitNotes as $r) {
+            $dnValue = Num::add($dnValue, (string) $r->amount);
+            $dnVat = Num::add($dnVat, (string) $r->vat_amount);
+        }
+
+        $netOutput = Num::sub($outVat, $cnVat);
+        $netInput = Num::sub($inVat, $dnVat);
+
+        return [
+            'period' => ['from' => $from, 'to' => $to],
+            'sales' => array_values($byTreatment),
+            'output' => ['sd' => $outSd, 'vat' => $outVat],
+            'credit_notes' => ['count' => $creditNotes->count(), 'value' => $cnValue, 'sd' => $cnSd, 'vat' => $cnVat],
+            'purchases' => ['value' => $inValue, 'input_vat' => $inVat, 'non_rebatable_vat' => $nonRebatable],
+            'debit_notes' => ['count' => $debitNotes->count(), 'value' => $dnValue, 'vat' => $dnVat],
+            'net' => [
+                'output_vat' => $netOutput,
+                'input_vat' => $netInput,
+                'vat_payable' => Num::sub($netOutput, $netInput),
+                'sd_payable' => Num::sub($outSd, $cnSd),
+            ],
+        ];
     }
 
     /** Transactions that could not be mapped to a verified Note Number. */

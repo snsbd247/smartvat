@@ -102,3 +102,22 @@ it('keeps customer-owned stock separate from company-owned', function () {
     expect((float) $customer->qty)->toBe(500.0);
     expect((int) $customer->owner_id)->toBe(7);
 });
+
+it('rounds money half-up instead of truncating', function () {
+    expect(\App\Shared\Support\Num::mul('33.33335', '1'))->toBe('33.3334');
+    expect(\App\Shared\Support\Num::div('100', '3'))->toBe('33.3333');
+    expect(\App\Shared\Support\Num::div('200', '3'))->toBe('66.6667');
+    expect(\App\Shared\Support\Num::mul('-1.00005', '1'))->toBe('-1.0001');
+});
+
+it('leaves no value behind when the whole quantity is issued', function () {
+    $product = makeProduct($this->company, 'RES');
+    $stock = app(\App\Modules\Inventory\Services\StockService::class);
+    $stock->apply([['product_id' => $product->id, 'warehouse_id' => $this->wh->id, 'qty' => 3, 'unit_cost' => '33.3333']]);
+    $stock->apply([['product_id' => $product->id, 'warehouse_id' => $this->wh->id, 'qty' => 1, 'unit_cost' => '0.0002']]);
+    $stock->apply([['product_id' => $product->id, 'warehouse_id' => $this->wh->id, 'qty' => -4]]);
+
+    $balance = \App\Modules\Inventory\Models\StockBalance::where('product_id', $product->id)->first();
+    expect((float) $balance->qty)->toBe(0.0);
+    expect((float) $balance->value)->toBe(0.0);
+});

@@ -176,6 +176,18 @@ class VatController extends Controller
         ]);
     }
 
+    /** Mushak 9.1 summary for a tax period, built from posted invoices and returns. */
+    public function returnSummary(Request $request): JsonResponse
+    {
+        $this->authorize('vat-view');
+        $data = $request->validate([
+            'from' => ['required', 'date'],
+            'to' => ['required', 'date', 'after_or_equal:from'],
+        ]);
+
+        return response()->json($this->reports->returnSummary($data['from'], $data['to']));
+    }
+
     public function unmapped(): JsonResponse
     {
         $this->authorize('vat-view');

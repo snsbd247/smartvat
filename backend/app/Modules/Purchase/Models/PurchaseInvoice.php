@@ -13,11 +13,11 @@ class PurchaseInvoice extends Model
 
     protected $fillable = [
         'company_id', 'pi_no', 'supplier_id', 'purchase_order_id', 'goods_receipt_note_id',
-        'type', 'date', 'supplier_invoice_no', 'subtotal', 'total', 'narration',
+        'type', 'date', 'supplier_invoice_no', 'subtotal', 'vat_total', 'total', 'narration',
         'status', 'created_by',
     ];
 
-    protected $casts = ['date' => 'date', 'subtotal' => 'decimal:4', 'total' => 'decimal:4'];
+    protected $casts = ['date' => 'date', 'subtotal' => 'decimal:4', 'vat_total' => 'decimal:4', 'total' => 'decimal:4'];
 
     public const TYPE_MATERIAL = 'material';
 

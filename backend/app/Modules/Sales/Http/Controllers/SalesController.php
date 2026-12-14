@@ -4,6 +4,7 @@ namespace App\Modules\Sales\Http\Controllers;
 
 use App\Http\Controllers\Controller;
 use App\Modules\Sales\Models\Customer;
+use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Services\CustomerLedgerService;
 use App\Modules\Sales\Services\SalesService;
@@ -37,9 +38,45 @@ class SalesController extends Controller
             'lines.*.qty' => ['sometimes', 'numeric'],
             'lines.*.unit_price' => ['sometimes', 'numeric'],
             'lines.*.line_total' => ['required', 'numeric', 'min:0'],
+            'lines.*.sd_rate' => ['sometimes', 'numeric', 'min:0', 'max:500'],
+            'lines.*.vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'lines.*.vat_rate_code' => ['nullable', 'string', 'max:24'],
+            'lines.*.tax_treatment' => ['nullable', 'string', 'max:32'],
         ]);
 
         return response()->json($this->sales->postInvoice($data), 201);
+    }
+
+    /** Recent sales invoices (newest first). */
+    public function invoices(Request $request): JsonResponse
+    {
+        $this->authorize('sales-view');
+
+        return response()->json(
+            SalesInvoice::with('customer:id,code,name')
+                ->when($request->query('kind'), fn ($q, $k) => $q->where('kind', $k))
+                ->orderByDesc('id')->limit(200)
+                ->get(['id', 'inv_no', 'customer_id', 'kind', 'currency', 'date', 'subtotal', 'sd_total', 'vat_total', 'total', 'status'])
+        );
+    }
+
+    /** One invoice with everything a Mushak 6.3 tax invoice prints. */
+    public function showInvoice(SalesInvoice $salesInvoice): JsonResponse
+    {
+        $this->authorize('sales-view');
+        $company = $this->current->model();
+
+        $salesInvoice->load(['customer', 'lines.product:id,code,name,base_uom']);
+
+        return response()->json([
+            'invoice' => $salesInvoice,
+            'seller' => [
+                'name' => $company->legal_name ?: $company->name,
+                'address' => $company->address,
+                'bin' => $company->bin ?: $company->vat_reg_no,
+                'phone' => $company->phone,
+            ],
+        ]);
     }
 
     /** List quotations and sales orders, optionally filtered by status. */
@@ -78,6 +115,8 @@ class SalesController extends Controller
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
             'lines.*.unit_price' => ['required', 'numeric', 'min:0'],
             'lines.*.line_total' => ['sometimes', 'numeric', 'min:0'],
+            'lines.*.sd_rate' => ['sometimes', 'numeric', 'min:0', 'max:500'],
+            'lines.*.vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
         ]);
 
         $status = $data['status'] ?? 'confirmed';
@@ -152,8 +191,11 @@ class SalesController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', Rule::exists('products', 'id')->where('company_id', $companyId)],
             'lines.*.qty' => ['required', 'numeric', 'gt:0'],
-            'lines.*.unit_price' => ['required', 'numeric', 'min:0'],
+            // Against an invoice the price defaults to the invoiced price.
+            'lines.*.unit_price' => ['required_without:sales_invoice_id', 'nullable', 'numeric', 'min:0'],
             'lines.*.batch_id' => ['sometimes', 'integer', 'min:0'],
+            'lines.*.sd_rate' => ['sometimes', 'numeric', 'min:0', 'max:500'],
+            'lines.*.vat_rate' => ['sometimes', 'numeric', 'min:0', 'max:100'],
         ]);
 
         return response()->json($this->sales->returnGoods($data), 201);

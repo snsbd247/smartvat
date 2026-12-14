@@ -7,9 +7,13 @@ use App\Modules\Accounting\Services\PostingService;
 use App\Modules\Inventory\Services\StockService;
 use App\Modules\Sales\Models\CustomerReceipt;
 use App\Modules\Sales\Models\DeliveryChallan;
+use App\Modules\Inventory\Models\StockMovement;
+use App\Modules\Sales\Models\SalesReturnLine;
+use App\Modules\Sales\Models\DeliveryChallanLine;
 use App\Modules\Sales\Models\SalesInvoice;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Models\SalesReturn;
+use App\Modules\Vat\Services\InvoiceTax;
 use App\Shared\Numbering\NumberGenerator;
 use App\Shared\Support\Num;
 use App\Shared\Tenancy\CurrentCompany;
@@ -33,15 +37,23 @@ class SalesService
         private PostingService $posting,
         private AccountResolver $accounts,
         private NumberGenerator $numbers,
+        private InvoiceTax $tax,
     ) {}
 
+    /**
+     * Sales invoice (Mushak 6.3). Each line may carry SD% and VAT% (or a VAT rate code):
+     *   Dr Accounts Receivable (value + SD + VAT, party = customer)
+     *   Cr Sales / Export revenue (value)   Cr SD payable (SD)   Cr Output VAT (VAT)
+     * Export invoices are zero-rated. Every line is classified for Mushak 9.1.
+     */
     public function postInvoice(array $data): SalesInvoice
     {
         return DB::transaction(function () use ($data) {
             $companyId = $this->current->idOrFail();
             $kind = $data['kind'] ?? 'local';
-            $rate = $kind === 'export' ? (string) ($data['exchange_rate'] ?? 1) : '1';
-            $currency = $kind === 'export'
+            $export = $kind === 'export';
+            $rate = $export ? (string) ($data['exchange_rate'] ?? 1) : '1';
+            $currency = $export
                 ? ($data['currency'] ?? 'USD')
                 : ($this->current->model()->base_currency ?? 'BDT');
 
@@ -50,11 +62,32 @@ class SalesService
                 throw new InvalidArgumentException('A sales invoice needs at least one line.');
             }
 
+            // Work out each line's value, SD and VAT (base currency) first.
             $subtotalFc = Num::zero();
+            $subtotalBc = Num::zero();
+            $sdTotal = Num::zero();
+            $vatTotal = Num::zero();
+            $computed = [];
             foreach ($lines as $l) {
+                $this->tax->assertLineTotal($l);
+                [$vatRate, $rateCode] = $this->tax->vatRate($l);
+                $sdRate = $this->tax->sdRate($l);
+                if ($export && (! Num::isZero($vatRate) || ! Num::isZero($sdRate))) {
+                    throw new InvalidArgumentException('An export invoice is zero-rated: VAT and SD must be 0.');
+                }
+                $valueBc = Num::mul((string) $l['line_total'], $rate);
+                $t = $this->tax->compute($valueBc, $sdRate, $vatRate);
+                $computed[] = $l + [
+                    '_value_bc' => $valueBc, '_sd_rate' => $sdRate, '_sd' => $t['sd'],
+                    '_vat_rate' => $vatRate, '_vat' => $t['vat'], '_rate_code' => $rateCode,
+                    '_treatment' => $this->tax->treatment($l['tax_treatment'] ?? null, $export, $vatRate),
+                ];
                 $subtotalFc = Num::add($subtotalFc, (string) $l['line_total']);
+                $subtotalBc = Num::add($subtotalBc, $valueBc);
+                $sdTotal = Num::add($sdTotal, $t['sd']);
+                $vatTotal = Num::add($vatTotal, $t['vat']);
             }
-            $subtotalBc = Num::mul($subtotalFc, $rate);
+            $total = Num::add(Num::add($subtotalBc, $sdTotal), $vatTotal);
 
             $invoice = SalesInvoice::create([
                 'company_id' => $companyId,
@@ -67,24 +100,53 @@ class SalesService
                 'date' => Carbon::parse($data['date'] ?? now())->toDateString(),
                 'subtotal_fc' => $subtotalFc,
                 'subtotal' => $subtotalBc,
-                'total' => $subtotalBc,
+                'sd_total' => $sdTotal,
+                'vat_total' => $vatTotal,
+                'total' => $total,
                 'narration' => $data['narration'] ?? null,
                 'status' => 'posted',
                 'created_by' => auth()->id(),
             ]);
 
-            foreach ($lines as $l) {
-                $invoice->lines()->create([
+            foreach ($computed as $i => $l) {
+                $line = $invoice->lines()->create([
                     'company_id' => $companyId,
                     'product_id' => $l['product_id'] ?? null,
                     'description' => $l['description'] ?? null,
                     'qty' => $l['qty'] ?? 1,
                     'unit_price' => $l['unit_price'] ?? $l['line_total'],
                     'line_total' => $l['line_total'],
+                    'vat_rate_code' => $l['_rate_code'],
+                    'tax_treatment' => $l['_treatment'],
+                    'sd_rate' => $l['_sd_rate'],
+                    'sd_amount' => $l['_sd'],
+                    'vat_rate' => $l['_vat_rate'],
+                    'vat_amount' => $l['_vat'],
                 ]);
+
+                $this->tax->classify(
+                    $export ? 'export_sale' : 'local_sale', $l['_treatment'], $l['_rate_code'],
+                    $invoice->date->toDateString(), Num::add($l['_value_bc'], $l['_sd']), $l['_vat'],
+                    'sales_invoice', $invoice->id, (string) $line->id,
+                );
             }
 
-            $revenueKey = $kind === 'export' ? 'export_revenue' : 'sales_revenue';
+            $revenueKey = $export ? 'export_revenue' : 'sales_revenue';
+            $glLines = [
+                [
+                    'account_id' => $this->accounts->id('accounts_receivable'),
+                    'debit' => $total,
+                    'party_type' => 'customer',
+                    'party_id' => $invoice->customer_id,
+                ],
+                ['account_id' => $this->accounts->id($revenueKey), 'credit' => $subtotalBc],
+            ];
+            if (! Num::isZero($sdTotal)) {
+                $glLines[] = ['account_id' => $this->accounts->id('sd_payable'), 'credit' => $sdTotal];
+            }
+            if (! Num::isZero($vatTotal)) {
+                $glLines[] = ['account_id' => $this->accounts->id('output_vat'), 'credit' => $vatTotal];
+            }
 
             $this->posting->post([
                 'date' => $invoice->date,
@@ -92,15 +154,7 @@ class SalesService
                 'source_type' => 'sales_invoice',
                 'source_id' => $invoice->id,
                 'purpose' => 'primary',
-                'lines' => [
-                    [
-                        'account_id' => $this->accounts->id('accounts_receivable'),
-                        'debit' => $subtotalBc,
-                        'party_type' => 'customer',
-                        'party_id' => $invoice->customer_id,
-                    ],
-                    ['account_id' => $this->accounts->id($revenueKey), 'credit' => $subtotalBc],
-                ],
+                'lines' => $glLines,
             ]);
 
             return $invoice->load('lines');
@@ -156,6 +210,8 @@ class SalesService
                     'qty' => $l['qty'] ?? 1,
                     'unit_price' => $l['unit_price'] ?? $l['line_total'] ?? 0,
                     'line_total' => $l['line_total'] ?? Num::mul((string) ($l['qty'] ?? 1), (string) ($l['unit_price'] ?? 0)),
+                    'sd_rate' => $l['sd_rate'] ?? 0,
+                    'vat_rate' => $l['vat_rate'] ?? 0,
                 ]);
             }
 
@@ -177,17 +233,15 @@ class SalesService
         return $order->fresh('lines');
     }
 
-    /**
-     * Raise a sales invoice from a confirmed order. This is the first step that
-     * touches the GL (Dr AR / Cr Revenue); the order is then marked invoiced.
-     */
     public function invoiceFromOrder(SalesOrder $order): SalesInvoice
     {
-        if (! in_array($order->status, ['confirmed'], true)) {
-            throw new InvalidArgumentException('Only a confirmed order can be invoiced.');
-        }
-
         return DB::transaction(function () use ($order) {
+            // Lock the order so a double click cannot invoice it twice.
+            $order = SalesOrder::whereKey($order->id)->lockForUpdate()->firstOrFail();
+            if (! in_array($order->status, ['confirmed'], true)) {
+                throw new InvalidArgumentException('Only a confirmed order can be invoiced.');
+            }
+
             $invoice = $this->postInvoice([
                 'customer_id' => $order->customer_id,
                 'kind' => $order->kind,
@@ -201,6 +255,8 @@ class SalesService
                     'qty' => $l->qty,
                     'unit_price' => $l->unit_price,
                     'line_total' => $l->line_total,
+                    'sd_rate' => (string) $l->sd_rate,
+                    'vat_rate' => (string) $l->vat_rate,
                 ])->all(),
             ]);
 
@@ -211,12 +267,37 @@ class SalesService
     }
 
     /**
-     * Delivery challan — stock out at weighted-average cost, Dr COGS / Cr Inventory.
+     * Delivery challan — stock out at cost, Dr COGS / Cr Inventory.
+     * Against an invoice, the customer must match and no product may be delivered
+     * beyond the invoiced quantity (earlier challans included).
      */
     public function deliver(array $data): DeliveryChallan
     {
         return DB::transaction(function () use ($data) {
             $companyId = $this->current->idOrFail();
+
+            if (! empty($data['sales_invoice_id'])) {
+                $invoice = SalesInvoice::whereKey($data['sales_invoice_id'])->lockForUpdate()->firstOrFail();
+                if ((int) $invoice->customer_id !== (int) $data['customer_id']) {
+                    throw new InvalidArgumentException('The invoice belongs to a different customer.');
+                }
+                $invoiced = $this->invoicedQty($invoice);
+                $delivered = $this->deliveredQty($invoice->id);
+                $requested = [];
+                foreach ($data['lines'] as $l) {
+                    $pid = (int) $l['product_id'];
+                    $requested[$pid] = Num::add($requested[$pid] ?? '0', (string) $l['qty']);
+                }
+                foreach ($requested as $pid => $qty) {
+                    if (! isset($invoiced[$pid])) {
+                        throw new InvalidArgumentException("Product {$pid} is not on invoice {$invoice->inv_no}.");
+                    }
+                    $left = Num::sub($invoiced[$pid], $delivered[$pid] ?? '0');
+                    if (Num::cmp($qty, $left) > 0) {
+                        throw new InvalidArgumentException("Delivery of product {$pid} ({$qty}) exceeds the undelivered invoice quantity ({$left}).");
+                    }
+                }
+            }
 
             $challan = DeliveryChallan::create([
                 'company_id' => $companyId,
@@ -273,6 +354,64 @@ class SalesService
 
             return $challan->load('lines');
         });
+    }
+
+    /** @return array<int,string> product_id => invoiced qty */
+    private function invoicedQty(SalesInvoice $invoice): array
+    {
+        $out = [];
+        foreach ($invoice->lines as $line) {
+            if ($line->product_id !== null) {
+                $out[(int) $line->product_id] = Num::add($out[(int) $line->product_id] ?? '0', (string) $line->qty);
+            }
+        }
+
+        return $out;
+    }
+
+    /** @return array<int,string> product_id => qty delivered against the invoice */
+    private function deliveredQty(int $invoiceId): array
+    {
+        $out = [];
+        $lines = DeliveryChallanLine::whereIn('delivery_challan_id', DeliveryChallan::where('sales_invoice_id', $invoiceId)->select('id'))->get();
+        foreach ($lines as $line) {
+            $out[(int) $line->product_id] = Num::add($out[(int) $line->product_id] ?? '0', (string) $line->qty);
+        }
+
+        return $out;
+    }
+
+    /** @return array<int,string> product_id => qty already returned against the invoice */
+    private function returnedQty(int $invoiceId): array
+    {
+        $out = [];
+        $lines = SalesReturnLine::whereIn('sales_return_id', SalesReturn::where('sales_invoice_id', $invoiceId)->select('id'))->get();
+        foreach ($lines as $line) {
+            $out[(int) $line->product_id] = Num::add($out[(int) $line->product_id] ?? '0', (string) $line->qty);
+        }
+
+        return $out;
+    }
+
+    /** Unit cost at which the invoice's goods left stock (from its challans), or null. */
+    private function deliveredUnitCost(int $invoiceId, int $productId): ?string
+    {
+        $challanIds = DeliveryChallan::where('sales_invoice_id', $invoiceId)->pluck('id');
+        if ($challanIds->isEmpty()) {
+            return null;
+        }
+        $moves = StockMovement::where('source_type', 'delivery_challan')
+            ->whereIn('source_id', $challanIds)
+            ->where('product_id', $productId)
+            ->get();
+        $qty = Num::zero();
+        $value = Num::zero();
+        foreach ($moves as $m) {
+            $qty = Num::sub($qty, (string) $m->qty);
+            $value = Num::sub($value, (string) $m->value);
+        }
+
+        return Num::cmp($qty, 0) > 0 ? Num::div($value, $qty) : null;
     }
 
     /**
@@ -353,13 +492,50 @@ class SalesService
     }
 
     /**
-     * Sales return + credit note. Goods back at avg cost (Dr Inventory / Cr COGS);
-     * credit note reduces revenue and AR (Dr Revenue / Cr AR).
+     * Sales return / credit note. Against an invoice: the customer must match, no
+     * product may be returned beyond the invoiced quantity (earlier returns included),
+     * the price defaults to — and may not exceed — the invoiced price, SD and VAT are
+     * reversed at the invoice's rates, export returns hit export revenue at the
+     * invoice rate, and the goods come back at the cost they left stock with.
      */
     public function returnGoods(array $data): SalesReturn
     {
         return DB::transaction(function () use ($data) {
             $companyId = $this->current->idOrFail();
+            $invoice = null;
+            $invLines = [];
+            $returned = [];
+            $requested = [];
+
+            if (! empty($data['sales_invoice_id'])) {
+                $invoice = SalesInvoice::whereKey($data['sales_invoice_id'])->lockForUpdate()->firstOrFail();
+                if ((int) $invoice->customer_id !== (int) $data['customer_id']) {
+                    throw new InvalidArgumentException('The invoice belongs to a different customer.');
+                }
+                foreach ($invoice->lines as $il) {
+                    if ($il->product_id !== null && ! isset($invLines[(int) $il->product_id])) {
+                        $invLines[(int) $il->product_id] = $il;
+                    }
+                }
+                $invoiced = $this->invoicedQty($invoice);
+                $returned = $this->returnedQty($invoice->id);
+                foreach ($data['lines'] as $l) {
+                    $pid = (int) $l['product_id'];
+                    if (! isset($invoiced[$pid])) {
+                        throw new InvalidArgumentException("Product {$pid} is not on invoice {$invoice->inv_no}.");
+                    }
+                    $requested[$pid] = Num::add($requested[$pid] ?? '0', (string) $l['qty']);
+                }
+                foreach ($requested as $pid => $qty) {
+                    $left = Num::sub($invoiced[$pid], $returned[$pid] ?? '0');
+                    if (Num::cmp($qty, $left) > 0) {
+                        throw new InvalidArgumentException("Return of product {$pid} ({$qty}) exceeds the quantity still returnable on the invoice ({$left}).");
+                    }
+                }
+            }
+
+            $rate = $invoice !== null ? (string) $invoice->exchange_rate : '1';
+            $export = $invoice !== null && $invoice->kind === 'export';
 
             $return = SalesReturn::create([
                 'company_id' => $companyId,
@@ -374,24 +550,67 @@ class SalesService
             ]);
 
             $amount = Num::zero();
+            $sdTotal = Num::zero();
+            $vatTotal = Num::zero();
             $stockLines = [];
             foreach ($data['lines'] as $l) {
-                $lineTotal = Num::mul((string) $l['qty'], (string) $l['unit_price']);
-                $amount = Num::add($amount, $lineTotal);
+                $pid = (int) $l['product_id'];
+                $il = $invLines[$pid] ?? null;
+
+                if ($il !== null) {
+                    $invPrice = (string) $il->unit_price;
+                    $price = isset($l['unit_price']) ? (string) $l['unit_price'] : $invPrice;
+                    if (Num::cmp($price, $invPrice) > 0) {
+                        throw new InvalidArgumentException("Return price {$price} for product {$pid} is above the invoiced price {$invPrice}.");
+                    }
+                    $sdRate = (string) $il->sd_rate;
+                    $vatRate = (string) $il->vat_rate;
+                } else {
+                    if (! isset($l['unit_price'])) {
+                        throw new InvalidArgumentException('A return without an invoice needs a unit price on every line.');
+                    }
+                    $price = (string) $l['unit_price'];
+                    $sdRate = $this->tax->sdRate($l);
+                    [$vatRate] = $this->tax->vatRate($l);
+                }
+
+                $lineTotal = Num::mul((string) $l['qty'], $price);       // invoice currency
+                $valueBc = Num::mul($lineTotal, $rate);
+                $t = $this->tax->compute($valueBc, $sdRate, $vatRate);
+                $amount = Num::add($amount, $valueBc);
+                $sdTotal = Num::add($sdTotal, $t['sd']);
+                $vatTotal = Num::add($vatTotal, $t['vat']);
+
                 $return->lines()->create([
                     'company_id' => $companyId,
-                    'product_id' => $l['product_id'],
+                    'product_id' => $pid,
                     'batch_id' => $l['batch_id'] ?? 0,
                     'qty' => $l['qty'],
-                    'unit_price' => $l['unit_price'],
+                    'unit_price' => $price,
                     'line_total' => $lineTotal,
+                    'sd_amount' => $t['sd'],
+                    'vat_amount' => $t['vat'],
                 ]);
-                $avg = $this->stock->averageCost((int) $l['product_id'], (int) $data['warehouse_id'], (int) ($l['batch_id'] ?? 0));
+
+                if ($il !== null && ! Num::isZero($t['vat'])) {
+                    $this->tax->classify(
+                        'sales_return', (string) ($il->tax_treatment ?? 'standard'), $il->vat_rate_code,
+                        $return->date->toDateString(), Num::add($valueBc, $t['sd']), $t['vat'],
+                        'sales_return', $return->id, (string) $il->id,
+                    );
+                }
+
+                // Goods come back at the cost they left with; else the current average.
+                $cost = ($invoice !== null ? $this->deliveredUnitCost($invoice->id, $pid) : null)
+                    ?? $this->stock->averageCost($pid, (int) $data['warehouse_id'], (int) ($l['batch_id'] ?? 0));
+                if (Num::isZero($cost)) {
+                    throw new InvalidArgumentException("No cost is known for product {$pid} in this warehouse; link the sales invoice it was delivered against.");
+                }
                 $stockLines[] = [
-                    'product_id' => $l['product_id'],
+                    'product_id' => $pid,
                     'warehouse_id' => $data['warehouse_id'],
                     'qty' => $l['qty'], // inbound (goods back)
-                    'unit_cost' => $avg,
+                    'unit_cost' => $cost,
                     'batch_id' => $l['batch_id'] ?? 0,
                     'source_type' => 'sales_return',
                     'source_id' => $return->id,
@@ -405,17 +624,24 @@ class SalesService
                 $cogs = Num::add($cogs, (string) $m->value); // positive on in
             }
 
-            $return->update(['amount' => $amount, 'cogs_value' => $cogs]);
+            $total = Num::add(Num::add($amount, $sdTotal), $vatTotal);
+            $return->update(['amount' => $amount, 'sd_amount' => $sdTotal, 'vat_amount' => $vatTotal, 'cogs_value' => $cogs]);
 
+            // Credit note: reduce revenue (and SD / output VAT), relieve the receivable.
             $glLines = [
-                // Credit note: reduce revenue, relieve receivable.
-                ['account_id' => $this->accounts->id('sales_revenue'), 'debit' => $amount],
-                [
-                    'account_id' => $this->accounts->id('accounts_receivable'),
-                    'credit' => $amount,
-                    'party_type' => 'customer',
-                    'party_id' => $return->customer_id,
-                ],
+                ['account_id' => $this->accounts->id($export ? 'export_revenue' : 'sales_revenue'), 'debit' => $amount],
+            ];
+            if (! Num::isZero($sdTotal)) {
+                $glLines[] = ['account_id' => $this->accounts->id('sd_payable'), 'debit' => $sdTotal];
+            }
+            if (! Num::isZero($vatTotal)) {
+                $glLines[] = ['account_id' => $this->accounts->id('output_vat'), 'debit' => $vatTotal];
+            }
+            $glLines[] = [
+                'account_id' => $this->accounts->id('accounts_receivable'),
+                'credit' => $total,
+                'party_type' => 'customer',
+                'party_id' => $return->customer_id,
             ];
             if (! Num::isZero($cogs)) {
                 // Goods back into inventory, reverse COGS.

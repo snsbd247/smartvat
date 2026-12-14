@@ -137,3 +137,75 @@ it('produces a balanced trial balance', function () {
     expect($debit)->toEqual($credit);
     expect($debit)->toEqual(250.0);
 });
+
+it('keeps the party on reversal lines so the party ledger nets to zero', function () {
+    $ap = makeAccount($this->company, '2000', 'liability');
+    $entry = post([
+        'date' => '2026-10-13',
+        'lines' => [
+            ['account_id' => $this->cash->id, 'debit' => 250],
+            ['account_id' => $ap->id, 'credit' => 250, 'party_type' => 'supplier', 'party_id' => 7],
+        ],
+    ]);
+
+    $reversal = app(PostingService::class)->reverse($entry, 'wrong supplier', '2026-10-14');
+    $line = $reversal->lines->firstWhere('account_id', $ap->id);
+
+    expect($line->party_type)->toBe('supplier');
+    expect((int) $line->party_id)->toBe(7);
+    expect((float) $line->debit)->toBe(250.0);
+
+    $net = \App\Modules\Accounting\Models\JournalLine::where('party_type', 'supplier')->where('party_id', 7)
+        ->get()->sum(fn ($l) => (float) $l->credit - (float) $l->debit);
+    expect($net)->toBe(0.0);
+});
+
+it('refuses to reverse the same entry twice', function () {
+    $entry = post([
+        'date' => '2026-10-13',
+        'lines' => [
+            ['account_id' => $this->cash->id, 'debit' => 10],
+            ['account_id' => $this->sales->id, 'credit' => 10],
+        ],
+    ]);
+    app(PostingService::class)->reverse($entry, 'once', '2026-10-13');
+
+    expect(fn () => app(PostingService::class)->reverse($entry, 'twice', '2026-10-13'))
+        ->toThrow(InvalidArgumentException::class);
+});
+
+it('rejects a date outside every defined period once periods exist', function () {
+    $fy = FinancialYear::create([
+        'company_id' => $this->company->id, 'name' => 'FY2026',
+        'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'open',
+    ]);
+    AccountingPeriod::create([
+        'company_id' => $this->company->id, 'financial_year_id' => $fy->id,
+        'name' => 'FY2026', 'start_date' => '2026-01-01', 'end_date' => '2026-12-31', 'status' => 'open',
+    ]);
+
+    $lines = [
+        ['account_id' => $this->cash->id, 'debit' => 5],
+        ['account_id' => $this->sales->id, 'credit' => 5],
+    ];
+    expect(post(['date' => '2026-06-01', 'lines' => $lines])->status)->toBe('posted');
+    expect(fn () => post(['date' => '2019-06-01', 'lines' => $lines]))->toThrow(PeriodClosedException::class);
+});
+
+it('blocks manual reversal of a document-generated entry through the API', function () {
+    $entry = post([
+        'date' => '2026-10-13',
+        'source_type' => 'sales_invoice',
+        'source_id' => 1,
+        'lines' => [
+            ['account_id' => $this->cash->id, 'debit' => 10],
+            ['account_id' => $this->sales->id, 'credit' => 10],
+        ],
+    ]);
+    \Laravel\Sanctum\Sanctum::actingAs(makeUserInCompany($this->company, 'admin'));
+
+    $this->withHeaders(['X-Company-Id' => (string) $this->company->id])
+        ->postJson("/api/accounting/journals/{$entry->id}/reverse", ['reason' => 'x'])
+        ->assertStatus(422);
+    expect($entry->fresh()->status)->toBe('posted');
+});
