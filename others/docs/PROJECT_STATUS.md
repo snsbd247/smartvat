@@ -5,20 +5,20 @@
 > configurable Universal Business ERP (Manufacturing / Service / Trading + hybrids),
 > Bangladesh VAT/Mushak/VDS. **HR & Payroll is excluded.**
 
-Last updated: 2026-10-13
+Last updated: 2026-12-14
 
 ## Confirmed technical decisions (defaults — change anytime before they're built)
 - Backend: Laravel 12, PHP 8.2 (dev) / 8.3 (prod target), MySQL 8 InnoDB (SQLite for dev/test), Redis 7
 - Frontend: React 19 + TS 6 + Vite 8 + Tailwind 4 (+ shadcn/ui + Lucide)
 - Auth: Sanctum; RBAC: spatie/laravel-permission
 - Deployment: native (Ubuntu 24.04 LTS)
-- PDF: Browsershot (Phase 16); Drive auth: service account (Phase 18)
+- PDF: dompdf (Phase 16; chosen for portability on shared hosting); Drive auth: service account (Phase 18)
 - Tenancy: one user may access multiple companies (switchable company context)
 - UI language: English first, i18n-ready (Bangla later)
 - First industry template: Plastic Manufacturing
 
 ## Open decisions still pending owner confirmation (§15.3 of ARCHITECTURE)
-1. PDF renderer (Browsershot vs dompdf) — assumed Browsershot
+1. PDF renderer — decided: dompdf (Browsershot can still be swapped in later)
 2. Deployment (native vs Docker) — assumed native
 3. Google Drive auth + which account/folder — assumed service account, folder TBD
 4. Tenancy: multi-company per user? — assumed yes
@@ -190,3 +190,15 @@ Last updated: 2026-10-13
 
 ## Notes / blockers
 - (none yet)
+
+## 2026-12-14 — full review fixes
+- Security: backups super-admin only; SMTP password encrypted and masked; 2FA enable needs
+  password; token expiry; maker-checker on note mappings / VDS rules / price declarations;
+  demo seeder blocked in production, `erp:create-admin` for the first admin.
+- VAT/SD on sales and purchase invoices and returns (new migration + VAT accounts),
+  Mushak 6.3 print, invoice list, 9.1 summary (not the full official form).
+- Accounting/stock correctness fixes (reversal locking, period check, rounding, delivery and
+  return caps, return cost), LIFO removed, product guards, CSV parsing.
+- Frontend lazy-loading, lint clean. Tests: 218 Pest + 14 Vitest.
+- Still open: token kept in localStorage (consider httpOnly cookie / SPA auth); note mappings
+  still need practitioner verification; full Mushak 9.1 form layout.

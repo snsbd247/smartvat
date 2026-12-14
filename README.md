@@ -50,7 +50,7 @@ others/    everything else, grouped:
 
 Legend: ✅ done & tested · 🔜 next · ⬜ planned
 
-### All phases complete (115 backend tests green)
+### All phases complete (218 backend + 14 frontend tests green)
 - ✅ **Phase 1 — Project skeleton**: Laravel + React/Vite/Tailwind, CI (GitHub Actions), `/api/health`, OpenAPI scaffold, JSON-only API middleware.
 - ✅ **Phase 2 — Organization + Security + multi-tenant isolation**: companies, factories, warehouses, storage locations; users with **NID encrypted at rest + blind index**; Sanctum login; per-company RBAC; audit log; tenant isolation enforced (cross-tenant → 404/403).
 - ✅ **Phase 3 — CompanyConfig (business-type engine + module gate)**: Setup via business types (manufacturing/service/trading + hybrids) & industry templates; **backend module gate** (not just menu hiding).
@@ -75,6 +75,15 @@ Legend: ✅ done & tested · 🔜 next · ⬜ planned
 - ✅ **Phase 18 — Backup / restore**: `backup:run` every 20 min; dump → gzip → AES-256 encrypt → checksum → upload → **verify**; 30-day retention that never deletes the last good backup; restore round-trip; local + Google-Drive (stub) drivers; Backup & System Health endpoints.
 - ✅ **Phase 19 — Hardening + deployment**: security-headers middleware, login rate-limiting, Ubuntu install/nginx/systemd/restore scripts, `DEPLOYMENT.md` + `PRODUCTION_CHECKLIST.md`, and an end-to-end acceptance test (procure → produce → sell → reconciled & balanced).
 
+### Review fixes (2026-12-14)
+- ✅ **Security**: backups are super-admin only (gates + seeder); SMTP password encrypted at rest and never returned by the API; enabling 2FA needs the password; Sanctum tokens expire (`SANCTUM_EXPIRATION`, default 720 min); maker-checker on VAT note mappings, VDS rules and price declarations; demo seeder refuses production and has no fixed password (`erp:create-admin` creates the first live admin); `mysqldump` password passed through a temp option file.
+- ✅ **VAT / SD on invoices**: sales invoice lines carry SD % and VAT % (SD on value, VAT on value + SD, Mushak 6.3); output VAT / SD payable posted to their own accounts; purchase invoices post input VAT (rebatable) or expense it (non-rebatable); returns reverse VAT at the invoice rates; export must be zero-rated. Run `php artisan migrate` on existing companies (adds columns and the output VAT 2100, SD 2110, input VAT 1250, non-rebatable VAT 5400 accounts).
+- ✅ **Mushak 6.3** printable tax invoice, invoice list, and a **Mushak 9.1 summary** (output, SD, input, net payable) — the summary is not the full official 9.1 form.
+- ✅ **Accounting fixes**: reversal re-locks the entry and keeps party tags; posting outside every period is refused; system documents cannot be reversed from manual journal; half-up rounding; no stock value residue on full issue; deliveries and returns capped by invoiced/delivered quantity and checked against the customer; returns re-enter stock at delivered cost.
+- ✅ **Products**: LIFO removed; costing method cannot change and product cannot be deleted once stock moved. CSV import handles quoted fields and BOM.
+- ✅ **Frontend**: routes lazy-loaded (largest chunk ≈ 413 KB instead of one 1 MB bundle), oxlint clean, 14 Vitest tests.
+- Tests: **218 backend (Pest) + 14 frontend (Vitest)** green.
+
 ### Frontend (PLASTEX UI)
 - ✅ Login + auth guard + company switcher; navy sidebar with 18 modules + submenus + bottom items; topbar.
 - ✅ Executive dashboard matching the PLASTEX reference (business-type selector, 8 KPI cards, Recharts trend/production charts, category donut, inventory/top-customer/recent/approval tables) fed by `GET /mis/dashboard`.
@@ -94,7 +103,7 @@ Procure-to-pay and inventory are functional end-to-end with full accounting:
 companies & users, business-type/module configuration, chart of accounts & periods,
 products, suppliers, local & import purchases, goods receipt, invoicing, payments, and
 stock operations — every stock movement reconciles to the Inventory GL account and the
-trial balance always balances. 69 automated tests cover these paths.
+trial balance always balances. 218 automated backend tests cover these paths.
 
 ---
 
