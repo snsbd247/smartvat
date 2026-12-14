@@ -606,22 +606,51 @@ export const Profile = {
 }
 
 export interface Contract { id: number; contract_no: string; customer_id: number; processing_rate: string; scrap_ownership: string }
-export interface JobWorkOrderRow { id: number; order_no: string; customer_id: number; status: string }
+export interface JobWorkOrderRow {
+  id: number
+  order_no: string
+  customer_id: number
+  manufacturing_contract_id: number | null
+  product_id: number | null
+  planned_qty: string
+  status: string
+}
+export type JwLine = { product_id: number; qty: number }
+export type JwMeta = { date?: string; customer_challan_no?: string; vehicle_no?: string; note?: string }
+export interface JwDocument {
+  id: number
+  doc_no: string
+  type: 'receipt' | 'consumption' | 'output' | 'delivery'
+  date: string
+  customer_challan_no: string | null
+  vehicle_no: string | null
+  note: string | null
+  lines: { id: number; direction: 'in' | 'out'; qty: string; product: { id: number; code: string; name: string; base_uom?: string } }[]
+}
+export interface JwBalance { customer_id: number; product_id: number; customer: string | null; product: string | null; received: string; consumed: string; produced: string; delivered: string; balance: string }
+export interface ProcessingInvoiceRow { id: number; invoice_no: string; customer_id: number; job_work_order_id: number | null; date: string; qty: string; rate: string; amount: string; vat_amount: string; total: string }
 export const JobWork = {
   contracts: () => api.get<Contract[]>('/job-work/contracts').then((r) => r.data),
   createContract: (b: Record<string, string>) => api.post('/job-work/contracts', b).then((r) => r.data),
   orders: () => api.get<JobWorkOrderRow[]>('/job-work/orders').then((r) => r.data),
   createOrder: (b: Record<string, string | number>) => api.post('/job-work/orders', b).then((r) => r.data),
-  receiveMaterial: (orderId: number, lines: { product_id: number; qty: number }[]) =>
-    api.post(`/job-work/orders/${orderId}/receive-material`, { lines }).then((r) => r.data),
-  consumeMaterial: (orderId: number, lines: { product_id: number; qty: number }[]) =>
-    api.post(`/job-work/orders/${orderId}/consume-material`, { lines }).then((r) => r.data),
-  deliver: (orderId: number, lines: { product_id: number; qty: number }[]) =>
-    api.post(`/job-work/orders/${orderId}/deliver`, { lines }).then((r) => r.data),
-  processingInvoice: (b: { customer_id: number; job_work_order_id?: number; qty: number; rate: number }) =>
+  receiveMaterial: (orderId: number, lines: JwLine[], meta: JwMeta = {}) =>
+    api.post<{ document: JwDocument }>(`/job-work/orders/${orderId}/receive-material`, { ...meta, lines }).then((r) => r.data),
+  consumeMaterial: (orderId: number, lines: JwLine[], meta: JwMeta = {}) =>
+    api.post<{ document: JwDocument }>(`/job-work/orders/${orderId}/consume-material`, { ...meta, lines }).then((r) => r.data),
+  output: (orderId: number, output: JwLine[], consumed: JwLine[], meta: JwMeta = {}) =>
+    api.post<{ document: JwDocument }>(`/job-work/orders/${orderId}/output`, { ...meta, output, consumed }).then((r) => r.data),
+  deliver: (orderId: number, lines: JwLine[], meta: JwMeta = {}) =>
+    api.post<{ document: JwDocument }>(`/job-work/orders/${orderId}/deliver`, { ...meta, lines }).then((r) => r.data),
+  complete: (orderId: number) => api.post(`/job-work/orders/${orderId}/complete`).then((r) => r.data),
+  documents: (orderId: number) =>
+    api.get<{ order: JobWorkOrderRow; documents: JwDocument[]; balances: JwBalance[] }>(`/job-work/orders/${orderId}/documents`).then((r) => r.data),
+  document: (id: number) =>
+    api.get<{ document: JwDocument & { customer: { name: string; address: string | null; bin: string | null }; order: JobWorkOrderRow }; seller: { name: string; address: string | null; bin: string | null; phone: string | null } }>(`/job-work/documents/${id}`).then((r) => r.data),
+  processingInvoices: () => api.get<ProcessingInvoiceRow[]>('/job-work/processing-invoices').then((r) => r.data),
+  processingInvoice: (b: { customer_id: number; job_work_order_id?: number; qty: number; rate?: number; vat_rate?: number; description?: string }) =>
     api.post('/job-work/processing-invoices', b).then((r) => r.data),
-  reconciliation: () =>
-    api.get<{ rows: Record<string, string>[] }>('/job-work/material-reconciliation').then((r) => (r.data.rows ?? (r.data as unknown as Record<string, string>[]))),
+  reconciliation: () => api.get<{ rows: JwBalance[] }>('/job-work/material-reconciliation').then((r) => r.data.rows),
 }
 
 export interface Approval {

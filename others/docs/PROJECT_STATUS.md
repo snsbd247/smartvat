@@ -205,3 +205,11 @@ Last updated: 2026-12-14
   legal reference, maker-checker, verification queue). Tests: 222 Pest + 17 Vitest.
 - Human step that code cannot do: a qualified VAT practitioner must enter/verify the note
   catalogue and approve the mappings for each company before the 9.1 return is final.
+
+## 2026-12-14 — profiles and contract manufacturing
+- Customer and supplier profile pages and APIs (`GET customers/{id}/profile`, `GET suppliers/{id}/profile`).
+- GRN stores the supplier's challan number/date and a reference ("purchase challan").
+- Job Work: movement documents and lines (new tables), production output, Mushak-6.4 delivery
+  challan print, custody balances report, order completion, VAT on processing invoices.
+- Run `php artisan migrate` (new tables/columns). A VAT practitioner should map `service_sale`.
+- Tests: 227 Pest + 20 Vitest.

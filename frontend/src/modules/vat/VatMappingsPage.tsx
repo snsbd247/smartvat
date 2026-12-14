@@ -5,7 +5,7 @@ import { Banner, Button, Field, Modal, PageHeader, Table, inputClass } from '../
 import { apiError } from '../../shared/lib/errors'
 import { Vat } from '../../shared/lib/resources'
 
-const TX = ['local_sale', 'export_sale', 'sales_return', 'local_purchase', 'import_purchase', 'service_purchase']
+const TX = ['local_sale', 'export_sale', 'sales_return', 'service_sale', 'local_purchase', 'import_purchase', 'service_purchase']
 const TREAT = ['standard', 'zero_rated', 'exempt']
 
 export function VatMappingsPage() {

@@ -226,6 +226,11 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('job-work/orders/{jobWorkOrder}/receive-material', [JobWorkController::class, 'receiveMaterial'])->name('jw.recv');
         Route::post('job-work/orders/{jobWorkOrder}/consume-material', [JobWorkController::class, 'consumeMaterial'])->name('jw.consume');
         Route::post('job-work/orders/{jobWorkOrder}/deliver', [JobWorkController::class, 'deliver'])->name('jw.deliver');
+        Route::post('job-work/orders/{jobWorkOrder}/output', [JobWorkController::class, 'output'])->name('jw.output');
+        Route::post('job-work/orders/{jobWorkOrder}/complete', [JobWorkController::class, 'complete'])->name('jw.complete');
+        Route::get('job-work/orders/{jobWorkOrder}/documents', [JobWorkController::class, 'documents'])->name('jw.docs');
+        Route::get('job-work/documents/{jobWorkDocument}', [JobWorkController::class, 'showDocument'])->name('jw.doc');
+        Route::get('job-work/processing-invoices', [JobWorkController::class, 'processingInvoices'])->name('jw.pinv.index');
         Route::post('job-work/processing-invoices', [JobWorkController::class, 'processingInvoice'])->name('jw.pinv');
         Route::get('job-work/material-reconciliation', [JobWorkController::class, 'reconciliation'])->name('jw.recon');
 

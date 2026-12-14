@@ -50,7 +50,7 @@ others/    everything else, grouped:
 
 Legend: ✅ done & tested · 🔜 next · ⬜ planned
 
-### All phases complete (222 backend + 17 frontend tests green)
+### All phases complete (227 backend + 20 frontend tests green)
 - ✅ **Phase 1 — Project skeleton**: Laravel + React/Vite/Tailwind, CI (GitHub Actions), `/api/health`, OpenAPI scaffold, JSON-only API middleware.
 - ✅ **Phase 2 — Organization + Security + multi-tenant isolation**: companies, factories, warehouses, storage locations; users with **NID encrypted at rest + blind index**; Sanctum login; per-company RBAC; audit log; tenant isolation enforced (cross-tenant → 404/403).
 - ✅ **Phase 3 — CompanyConfig (business-type engine + module gate)**: Setup via business types (manufacturing/service/trading + hybrids) & industry templates; **backend module gate** (not just menu hiding).
@@ -85,7 +85,9 @@ Legend: ✅ done & tested · 🔜 next · ⬜ planned
 - ✅ **Auth cookie**: the SPA token lives in an httpOnly, SameSite=Strict cookie (honoured only on XHR requests), never in localStorage; API clients get a token in the body with `issue_token=true`. If the SPA is ever served from a different origin than the API, CORS must allow credentials.
 - ✅ **Full Mushak 9.1 return form** (`/print/mushak-9-1`, `GET /api/vat/return-form`): parts, note numbers, titles and order come from the company's note master; each note shows value, SD and VAT; unmapped lines and unverified notes keep it as DRAFT with the reasons listed; net VAT/SD per the ledger.
 - ✅ **Practitioner verification**: new `vat.verify` permission and `vat-practitioner` role; notes start unverified, need a legal reference, and are verified by a different user; a mapping can be approved only by a verifier and only to a verified note; editing a note sends it back for review; `GET /api/vat/verification-queue` lists pending work. The verification itself must still be done by a qualified VAT practitioner.
-- Tests: **222 backend (Pest) + 17 frontend (Vitest)** green.
+- ✅ **Customer & supplier profiles** (Master Data → Customers / Suppliers → click a name): contact details, outstanding / invoiced / returned / received or paid, and tabs for every document. Customer: sales invoices (with Mushak 6.3 print), delivery challans, sales orders, returns, receipts, job work orders, processing invoices. Supplier: purchase challans (the supplier's challan number recorded on the GRN), purchase invoices, GRNs, purchase orders, returns, payments. Each row expands to its lines.
+- ✅ **Contract manufacturing (Job Work) completed**: every custody movement is a numbered document (receipt JWR-, consumption JWC-, production output JWO-, delivery JWD-) with customer challan, vehicle and note; production output brings finished goods into customer-owned custody and consumes the inputs used; delivery prints as the Mushak-6.4 challan; custody report per customer and product; orders can be completed; processing invoice takes VAT (output VAT + 9.1 classification as `service_sale`) and defaults the rate from the contract.
+- Tests: **227 backend (Pest) + 20 frontend (Vitest)** green.
 
 ### Frontend (PLASTEX UI)
 - ✅ Login + auth guard + company switcher; navy sidebar with 18 modules + submenus + bottom items; topbar.
@@ -106,7 +108,7 @@ Procure-to-pay and inventory are functional end-to-end with full accounting:
 companies & users, business-type/module configuration, chart of accounts & periods,
 products, suppliers, local & import purchases, goods receipt, invoicing, payments, and
 stock operations — every stock movement reconciles to the Inventory GL account and the
-trial balance always balances. 222 automated backend tests cover these paths.
+trial balance always balances. 227 automated backend tests cover these paths.
 
 ---
 
